@@ -54,8 +54,8 @@
     },
     {
       "platform": "windows",
-      "status": "planned",
-      "notes": "Windows Bluetooth HFP identity and recording endpoints are confirmed on real hardware. A dedicated selectable settings page and endpoint diagnostics are implemented as a build candidate; continuous recording and physical-control acceptance remain pending."
+      "status": "unsupported",
+      "notes": "No Windows adapter is maintained in this repository."
     },
     {
       "platform": "linux",

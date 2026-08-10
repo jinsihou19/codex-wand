@@ -63,7 +63,7 @@ final class DeviceProfileCatalogTests: XCTestCase {
         XCTAssertEqual(
             profiles.first(where: { $0.id == "dji-mic-2" })?.platforms
                 .first(where: { $0.platform == .windows })?.status,
-            .planned
+            .unsupported
         )
     }
 
