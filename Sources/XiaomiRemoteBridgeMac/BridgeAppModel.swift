@@ -92,6 +92,9 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         monitor.onGestureInvalidate = { [weak self] in
             self?.handleReaderLifecycleInvalidation()
         }
+        monitor.onDeviceAvailable = { [weak self] in
+            self?.handleHIDDeviceAvailable()
+        }
         // Re-select the single F5 reader whenever the HID monitor actually starts
         // or stops reading (open success, permission revocation, teardown), so the
         // choice tracks real reader health at runtime, not the mapping checkbox.
@@ -106,6 +109,8 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     private var started = false
     private var activeDeviceProfile: MacDeviceProfile?
     private var terminationObserver: NSObjectProtocol?
+    private var workspaceWakeObserver: NSObjectProtocol?
+    private var voiceMappingRetryWorkItem: DispatchWorkItem?
     private var audioRecoveryWorkItem: DispatchWorkItem?
     private var audioRecoveryGeneration: UInt64 = 0
     private lazy var audioDiagnosticsRefreshController = AudioDiagnosticsRefreshController {
@@ -136,6 +141,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         activeDeviceProfile = settings.selectedDeviceProfile
         switch settings.selectedDeviceProfile {
         case .xiaomiRC003:
+            startObservingSystemWake()
             configureLocalMicBridge()
             applyAudioSettings()
             localMicBridge.configure(
@@ -166,6 +172,56 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         AppLogger.shared.write("APP START version=\(version)")
     }
 
+    private func startObservingSystemWake() {
+        guard workspaceWakeObserver == nil else { return }
+        workspaceWakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.handleSystemWake()
+        }
+    }
+
+    private func stopObservingSystemWake() {
+        if let workspaceWakeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceWakeObserver)
+            self.workspaceWakeObserver = nil
+        }
+    }
+
+    private func handleSystemWake() {
+        guard started, activeDeviceProfile == .xiaomiRC003 else { return }
+        _ = reconcileVoiceFunctionMapping(reason: "system_wake")
+        // The IOHID event service may be rebuilt after the workspace wake event.
+        // A single delayed audit is only a fallback; device matching is the
+        // authoritative trigger and also reconciles immediately when it arrives.
+        scheduleVoiceMappingReconciliation(after: 1, reason: "system_wake_settled")
+    }
+
+    private func handleHIDDeviceAvailable() {
+        guard started, activeDeviceProfile == .xiaomiRC003 else { return }
+        if !reconcileVoiceFunctionMapping(reason: "hid_device_available") {
+            // IOHIDManager can report the device one run-loop turn before the
+            // event-system service accepts UserKeyMapping. Retry once, bounded.
+            scheduleVoiceMappingReconciliation(after: 1, reason: "hid_device_settled")
+        }
+    }
+
+    private func scheduleVoiceMappingReconciliation(after delay: TimeInterval, reason: String) {
+        voiceMappingRetryWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self,
+                  self.started,
+                  self.activeDeviceProfile == .xiaomiRC003
+            else { return }
+            _ = self.reconcileVoiceFunctionMapping(reason: reason)
+            self.voiceMappingRetryWorkItem = nil
+        }
+        voiceMappingRetryWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
     func stop() {
         guard started else { return }
         cancelTestToneIfNeeded(statusMessage: "应用已停止", logReason: "app_stop")
@@ -173,6 +229,9 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         // toggle across teardown.
         toggleCoordinator.reset()
         if activeDeviceProfile == .xiaomiRC003 {
+            stopObservingSystemWake()
+            voiceMappingRetryWorkItem?.cancel()
+            voiceMappingRetryWorkItem = nil
             remoteVoiceKeyMonitor.stop()
             localMicBridge.teardown()
             bluetoothBridge.stop()
@@ -455,7 +514,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
             bluetoothBridge.setVoiceBridgingEnabled(true)
             // Re-apply F5→Fn only if the health gate is satisfied; apply() matches
             // no service (and stays "waiting") when the device is absent.
-            applyVoiceFunctionMapping()
+            reconcileVoiceFunctionMapping(reason: "bridge_enabled")
         } else {
             hidMonitor.setActionsSuppressed(true)
             // Stops any active stream and closes the mic; the delegate stop path
@@ -708,22 +767,15 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     ) {
         guard settings.selectedDeviceProfile == .xiaomiRC003 else { return }
         if case .ready = state {
-            // Keep the model reported during this connection's service discovery.
+            _ = reconcileVoiceFunctionMapping(reason: "ble_ready")
         } else {
+            // BLE/ATVV and HID are independent transports. Keep the HID watcher
+            // and its device-scoped mapping alive across transient reconnect and
+            // sleep/wake states; explicit app/feature teardown restores it.
             toggleCoordinator.reset()
-            detectedXiaomiModelNumber = nil
-            remoteVoiceKeyMonitor.stop()
-            hidMonitor.stop()
-            localMicBridge.setRemoteSourceReaderReady(false)
             updateVoiceFunctionKeyState(streaming: false)
-            _ = voiceFunctionMapper.restore()
-            hidStatus = "等待识别遥控器型号"
-            voiceShortcutStatus = "等待识别遥控器型号"
         }
         connectionStatus = state.displayText
-        if case .ready = state {
-            applyVoiceFunctionMapping()
-        }
     }
 
     func bluetoothBridge(
@@ -740,9 +792,16 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
             // Reconcile the device-scoped F5 mapping BEFORE opening the HID
             // action pipeline. A saved custom voice chord must never become
             // injectable until F5→Fn restoration has succeeded.
-            _ = applyVoiceFunctionMapping()
+            _ = reconcileVoiceFunctionMapping(reason: "model_confirmed")
             applyHIDSettings()
             refreshHIDPermissionReminder()
+        } else {
+            remoteVoiceKeyMonitor.stop()
+            hidMonitor.stop()
+            localMicBridge.setRemoteSourceReaderReady(false)
+            _ = voiceFunctionMapper.restore()
+            hidStatus = "当前小米遥控器型号不受支持"
+            voiceShortcutStatus = "未修改不受支持设备的语音键"
         }
     }
 
@@ -813,7 +872,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     }
 
     @discardableResult
-    private func applyVoiceFunctionMapping() -> Bool {
+    private func reconcileVoiceFunctionMapping(reason: String) -> Bool {
         // While the bridge is disabled the F5 key must stay native (its system
         // mapping was restored on disable); do not re-map it even if the device
         // (re)connects. Re-enabling re-applies the mapping through this same path.
@@ -837,11 +896,13 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
             return true
         }
         let applied = voiceFunctionMapper.apply()
-        guard !isStreaming else { return true }
-        voiceShortcutStatus = applied
-            ? "遥控器语音键已硬件映射为 Fn"
-            : "等待遥控器 Fn 硬件映射"
-        return true
+        AppLogger.shared.write("VOICE FN RECONCILE reason=\(reason) applied=\(applied)")
+        if !isStreaming {
+            voiceShortcutStatus = applied
+                ? "遥控器语音键已硬件映射为 Fn"
+                : "等待遥控器 Fn 硬件映射"
+        }
+        return applied
     }
 
     /// Rechecks the actual IOHID service at device-adoption time. A custom
@@ -891,7 +952,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         } else {
             settings.customMappingEnabled = true
         }
-        let accepted = applyVoiceFunctionMapping()
+        let accepted = reconcileVoiceFunctionMapping(reason: "binding_changed")
         applyHIDSettings()
         return accepted
     }
@@ -907,7 +968,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         }
         hidMonitor.stop()
         settings.resetBindings()
-        _ = applyVoiceFunctionMapping()
+        _ = reconcileVoiceFunctionMapping(reason: "bindings_reset")
         applyHIDSettings()
         return true
     }

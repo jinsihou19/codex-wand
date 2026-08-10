@@ -27,6 +27,28 @@ struct RemoteVoiceFunctionMapperTests {
         #expect(HIDUsageMapping(property: mapping.property) == mapping)
     }
 
+    @Test func appliedStateRequiresReadBackOfExactlyTheFnMapping() {
+        let unrelated = HIDUsageMapping(
+            source: 0x0000_0007_0000_0004,
+            destination: 0x0000_0007_0000_0005
+        )
+        let wrongDestination = HIDUsageMapping(
+            source: RemoteVoiceFunctionMappingPolicy.remoteVoiceKey.source,
+            destination: 0x0000_0007_0000_00E1
+        )
+
+        #expect(RemoteVoiceFunctionMappingPolicy.isApplied(in: [
+            unrelated,
+            RemoteVoiceFunctionMappingPolicy.remoteVoiceKey,
+        ]))
+        #expect(!RemoteVoiceFunctionMappingPolicy.isApplied(in: [unrelated]))
+        #expect(!RemoteVoiceFunctionMappingPolicy.isApplied(in: [wrongDestination]))
+        #expect(!RemoteVoiceFunctionMappingPolicy.isApplied(in: [
+            RemoteVoiceFunctionMappingPolicy.remoteVoiceKey,
+            RemoteVoiceFunctionMappingPolicy.remoteVoiceKey,
+        ]))
+    }
+
     @Test func restorePreservesUnrelatedChangesMadeWhileRunning() {
         let originalVoice = HIDUsageMapping(
             source: RemoteVoiceFunctionMappingPolicy.remoteVoiceKey.source,

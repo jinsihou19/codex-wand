@@ -90,6 +90,10 @@ final class HIDRemoteMonitor {
     /// synthetic `.up` cannot complete an in-flight double-click; the balancing
     /// `.up` that follows still reaches the local-mic arbiter.
     var onGestureInvalidate: (() -> Void)?
+    /// Fired after a matching RC003 HID device has been opened. The coordinator
+    /// uses this authoritative availability event to reconcile device-scoped
+    /// F5→Fn mapping after reconnects and system wake.
+    var onDeviceAvailable: (() -> Void)?
     /// Fired on the main run loop whenever this monitor starts or stops actually
     /// reading the RC003 device, so the coordinator can re-select the single F5
     /// reader (HID monitor vs. standalone fallback) by real health instead of the
@@ -159,6 +163,13 @@ final class HIDRemoteMonitor {
     }
 
     func start() {
+        if manager != nil,
+           settings.customMappingEnabled,
+           Self.isInputMonitoringGranted,
+           KeyboardInjector.isAccessibilityTrusted {
+            AppLogger.shared.write("HID START reused=true")
+            return
+        }
         // Suppress health notifications from the teardown below so a restart does
         // not transiently flap the reader selection; the deferred sync reports the
         // single final state (reading or not) to the coordinator instead.
@@ -334,6 +345,7 @@ final class HIDRemoteMonitor {
                 updateStatus("RC003 按键映射已连接（\(suffix)）")
                 AppLogger.shared.write("HID CONNECTED mode=monitored")
             }
+            onDeviceAvailable?()
             // A successful match keeps the (already-open) pipeline healthy, so this
             // is a no-op flip; call it for consistency with the health model.
             syncReaderHealth()

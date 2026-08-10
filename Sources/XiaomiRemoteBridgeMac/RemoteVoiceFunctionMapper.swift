@@ -127,6 +127,10 @@ enum RemoteVoiceFunctionMappingPolicy {
         existing.filter { $0.source != remoteVoiceKey.source } + [remoteVoiceKey]
     }
 
+    static func isApplied(in mappings: [HIDUsageMapping]) -> Bool {
+        mappings.filter { $0.source == remoteVoiceKey.source } == [remoteVoiceKey]
+    }
+
     static func restoring(
         originalVoiceMapping: HIDUsageMapping?,
         in current: [HIDUsageMapping]
@@ -170,14 +174,14 @@ final class RemoteVoiceFunctionMapper {
                 service,
                 Self.mappingProperty,
                 desired.map(\.property) as CFArray
-            ) {
+            ), RemoteVoiceFunctionMappingPolicy.isApplied(in: Self.readMappings(service)) {
                 appliedCount += 1
             }
         }
 
         isApplied = appliedCount > 0
         AppLogger.shared.write(
-            "VOICE FN MAPPING applied=\(isApplied) matched=\(matchedCount)"
+            "VOICE FN MAPPING applied=\(isApplied) verified=\(appliedCount) matched=\(matchedCount)"
         )
         return isApplied
     }
