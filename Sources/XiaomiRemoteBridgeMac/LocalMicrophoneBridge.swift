@@ -20,14 +20,18 @@ import Foundation
 final class LocalMicrophoneBridge {
     struct OutputContext {
         let deviceUID: String
-        let isRunning: Bool
+        let isConfigured: Bool
     }
 
     /// Delivers normalised 16 kHz mono PCM to the shared output (BlackHole etc).
     var sampleSink: (([Int16]) -> Void)?
+    /// Resumes the shared output immediately before local capture begins.
+    var startOutput: (() -> Bool)?
     /// Flushes any pending PCM already queued on the output player node.
     var flushOutput: (() -> Void)?
-    /// Current output device UID + running state, read from `VirtualAudioOutput`.
+    /// Pauses the shared output after local capture has fully stopped.
+    var pauseOutput: (() -> Void)?
+    /// Current output device UID + configured state, read from `VirtualAudioOutput`.
     var outputContextProvider: (() -> OutputContext)?
     /// Current voice gain (dB) snapshot, applied to captured samples.
     var gainProvider: (() -> Double)?
@@ -246,12 +250,20 @@ final class LocalMicrophoneBridge {
 
         let gain = gainProvider?() ?? 0
         let session = router.begin()
+        guard startOutput?() == true else {
+            router.invalidate()
+            apply(arbiter.handle(.setReady(false)), reason: "output_start_failed")
+            status = "兼容 Mac 键盘 Fn：无法启动语音输出，已停止"
+            AppLogger.shared.write("LOCAL MIC START aborted=output_start_failed")
+            return
+        }
         if capture.start(inputDeviceID: deviceID, gainDB: gain, session: session) {
             status = "兼容 Mac 键盘 Fn：本机麦克风采集中（松开 Fn 结束）"
             startLivenessTimer()
             AppLogger.shared.write("LOCAL MIC CAPTURE start source=\(inputUID.isEmpty ? "default" : "selected")")
         } else {
             router.invalidate()
+            pauseOutput?()
             apply(arbiter.handle(.setReady(false)), reason: "engine_failed")
             AppLogger.shared.write("LOCAL MIC CAPTURE start_failed=\(capture.lastError ?? "unknown")")
             status = "兼容 Mac 键盘 Fn：无法启动麦克风，已停止"
@@ -274,6 +286,7 @@ final class LocalMicrophoneBridge {
         if capture.isCapturing {
             capture.stop()
             flushOutput?()
+            pauseOutput?()
             AppLogger.shared.write("LOCAL MIC CAPTURE stop reason=\(reason)")
         }
         if enabled {
@@ -345,13 +358,13 @@ final class LocalMicrophoneBridge {
     }
 
     private func fullBlock(captureEngineHealthy: Bool) -> LocalMicBlock? {
-        let output = outputContextProvider?() ?? OutputContext(deviceUID: "", isRunning: false)
+        let output = outputContextProvider?() ?? OutputContext(deviceUID: "", isConfigured: false)
         return LocalMicGate.block(
             enabled: enabled,
             micAuthorized: MicrophonePermission.status.isAuthorized,
             fnMonitorRunning: monitor.isRunning && monitor.isTapEnabled,
             remoteSourceReaderReady: remoteReaderReady,
-            outputRunning: output.isRunning,
+            outputConfigured: output.isConfigured,
             outputUID: output.deviceUID,
             resolvedInputUID: resolvedInputUID(),
             captureEngineHealthy: captureEngineHealthy

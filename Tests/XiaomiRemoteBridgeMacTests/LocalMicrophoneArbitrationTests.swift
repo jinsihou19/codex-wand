@@ -191,7 +191,7 @@ struct LocalMicGateTests {
         #expect(LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
         ) == nil)
     }
@@ -200,49 +200,49 @@ struct LocalMicGateTests {
         #expect(LocalMicGate.block(
             enabled: false, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
         ) == .disabled)
         #expect(LocalMicGate.block(
             enabled: true, micAuthorized: false, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
         ) == .micPermission)
         #expect(LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: false,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
         ) == .fnMonitor)
         #expect(LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: false,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
         ) == .remoteReader)
         #expect(LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: false, outputUID: "BlackHole2ch",
+            outputConfigured: false, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
         ) == .outputMissing)
         #expect(LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: nil, captureEngineHealthy: true
         ) == .inputMissing)
         #expect(LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BlackHole2ch", captureEngineHealthy: true
         ) == .sameDevice)
         #expect(LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: false
         ) == .captureEngine)
     }

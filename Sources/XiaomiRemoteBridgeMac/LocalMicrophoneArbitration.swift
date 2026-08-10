@@ -872,7 +872,7 @@ enum LocalMicGate {
         micAuthorized: Bool,
         fnMonitorRunning: Bool,
         remoteSourceReaderReady: Bool,
-        outputRunning: Bool,
+        outputConfigured: Bool,
         outputUID: String,
         resolvedInputUID: String?,
         captureEngineHealthy: Bool
@@ -881,7 +881,7 @@ enum LocalMicGate {
         guard micAuthorized else { return .micPermission }
         guard fnMonitorRunning else { return .fnMonitor }
         guard remoteSourceReaderReady else { return .remoteReader }
-        guard outputRunning else { return .outputMissing }
+        guard outputConfigured else { return .outputMissing }
         switch AudioLoopGuard.rejection(resolvedInputUID: resolvedInputUID, outputUID: outputUID) {
         case .some(.noOutput): return .outputMissing
         case .some(.noInput): return .inputMissing

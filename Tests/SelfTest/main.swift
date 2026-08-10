@@ -1349,49 +1349,49 @@ check(
     LocalMicGate.block(
         enabled: true, micAuthorized: true, fnMonitorRunning: true,
         remoteSourceReaderReady: true,
-        outputRunning: true, outputUID: "BlackHole2ch",
+        outputConfigured: true, outputUID: "BlackHole2ch",
         resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
     ) == nil &&
         LocalMicGate.block(
             enabled: false, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
         ) == .disabled &&
         LocalMicGate.block(
             enabled: true, micAuthorized: false, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
         ) == .micPermission &&
         LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: false,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
         ) == .fnMonitor &&
         LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: false, outputUID: "BlackHole2ch",
+            outputConfigured: false, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
         ) == .outputMissing &&
         LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: nil, captureEngineHealthy: true
         ) == .inputMissing &&
         LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BlackHole2ch", captureEngineHealthy: true
         ) == .sameDevice &&
         LocalMicGate.block(
             enabled: true, micAuthorized: true, fnMonitorRunning: true,
             remoteSourceReaderReady: true,
-            outputRunning: true, outputUID: "BlackHole2ch",
+            outputConfigured: true, outputUID: "BlackHole2ch",
             resolvedInputUID: "BuiltInMic", captureEngineHealthy: false
         ) == .captureEngine,
     "local mic gate blocks disabled, unpermitted, monitor-down, missing/looping devices, and a dead engine"
@@ -1403,7 +1403,7 @@ check(
     LocalMicGate.block(
         enabled: true, micAuthorized: true, fnMonitorRunning: true,
         remoteSourceReaderReady: false,
-        outputRunning: true, outputUID: "BlackHole2ch",
+        outputConfigured: true, outputUID: "BlackHole2ch",
         resolvedInputUID: "BuiltInMic", captureEngineHealthy: true
     ) == .remoteReader,
     "local mic gate fails closed with no healthy RC003 F5 reader (physical Fn refused)"
@@ -1415,7 +1415,7 @@ check(
     LocalMicGate.block(
         enabled: true, micAuthorized: true, fnMonitorRunning: true,
         remoteSourceReaderReady: false,
-        outputRunning: true, outputUID: "BlackHole2ch",
+        outputConfigured: true, outputUID: "BlackHole2ch",
         resolvedInputUID: "BlackHole2ch", captureEngineHealthy: false
     ) == .remoteReader,
     "local mic gate reports the missing reader ahead of same-device / dead-engine reasons"

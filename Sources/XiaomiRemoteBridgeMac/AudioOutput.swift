@@ -129,6 +129,9 @@ enum CoreAudioDeviceCatalog {
 final class VirtualAudioOutput {
     private var engine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
+    private var engineConfigurationObserver: NSObjectProtocol?
+    private var engineConfigurationGeneration: UInt64 = 0
+    private var sessionActive = false
     private let diagnostics: AudioPathDiagnostics
     private let sourceFormat = AVAudioFormat(
         commonFormat: .pcmFormatFloat32,
@@ -139,14 +142,17 @@ final class VirtualAudioOutput {
 
     private(set) var selectedDevice: AudioDeviceInfo?
     private(set) var status = "未选择语音输出设备"
+    var onConfigurationChange: (() -> Void)?
 
     init(diagnostics: AudioPathDiagnostics = AudioPathDiagnostics()) {
         self.diagnostics = diagnostics
     }
 
     /// Current output routing, used by the local-microphone feedback-loop guard.
-    var currentOutput: (uid: String, isRunning: Bool) {
-        (selectedDevice?.uid ?? "", engine?.isRunning == true)
+    /// A paused engine remains configured and can be resumed when the next voice
+    /// session begins; idle readiness must not require keeping audio hardware open.
+    var currentOutput: (uid: String, isConfigured: Bool) {
+        (selectedDevice?.uid ?? "", isConfigured)
     }
 
     @discardableResult
@@ -162,6 +168,7 @@ final class VirtualAudioOutput {
         }
 
         let engine = AVAudioEngine()
+        engine.isAutoShutdownEnabled = true
         let player = AVAudioPlayerNode()
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: sourceFormat)
@@ -184,27 +191,61 @@ final class VirtualAudioOutput {
             return false
         }
 
+        engine.prepare()
+        self.engine = engine
+        self.player = player
+        selectedDevice = device
+        observeConfigurationChanges(for: engine)
+        status = "语音输出：\(device.name)"
+        // Log de-identified: the device name/UID is shown in the UI status
+        // above but must never be written to the on-disk log.
+        AppLogger.shared.write("AUDIO READY state=paused")
+        return true
+    }
+
+    private var isConfigured: Bool {
+        selectedDevice != nil && engine != nil && player != nil
+    }
+
+    var isReadyForTestTone: Bool {
+        isConfigured
+    }
+
+    /// Starts the configured engine for an explicit voice/test session. The
+    /// engine remains prepared while idle, so resume does not need to rediscover
+    /// or rebind the selected CoreAudio device.
+    @discardableResult
+    func start() -> Bool {
+        guard let engine, let player, selectedDevice != nil else { return false }
         do {
-            engine.prepare()
-            try engine.start()
-            player.play()
-            self.engine = engine
-            self.player = player
-            selectedDevice = device
-            status = "语音输出：\(device.name)"
-            // Log de-identified: the device name/UID is shown in the UI status
-            // above but must never be written to the on-disk log.
-            AppLogger.shared.write("AUDIO READY")
+            if !engine.isRunning {
+                try engine.start()
+            }
+            if !player.isPlaying {
+                player.play()
+            }
+            sessionActive = true
+            AppLogger.shared.write("AUDIO ENGINE resumed")
             return true
         } catch {
+            sessionActive = false
             status = "启动音频输出失败：\(error.localizedDescription)"
             AppLogger.shared.write("AUDIO ERROR start_failed=\(error.localizedDescription)")
             return false
         }
     }
 
-    var isReadyForTestTone: Bool {
-        selectedDevice != nil && engine?.isRunning == true
+    /// Releases the audio hardware after a completed session while preserving
+    /// the selected device and prepared graph for the next `start()`.
+    func pause() {
+        guard let engine, let player else { return }
+        sessionActive = false
+        player.stop()
+        player.reset()
+        if engine.isRunning {
+            engine.pause()
+        }
+        AppLogger.shared.write("AUDIO ENGINE paused")
     }
 
     /// Schedules the test tone and reports actual playback completion via `scheduleBuffer`'s
@@ -213,9 +254,9 @@ final class VirtualAudioOutput {
     /// voice preempted it, etc.). Returns `false` immediately if scheduling never happened.
     @discardableResult
     func playTestTone(completion: @escaping (Bool) -> Void) -> Bool {
-        guard isReadyForTestTone,
-              let player,
-              let buffer = makeBuffer(samples: TestToneGenerator.samples(sampleRate: sourceFormat.sampleRate))
+        guard let player,
+              let buffer = makeBuffer(samples: TestToneGenerator.samples(sampleRate: sourceFormat.sampleRate)),
+              start()
         else { return false }
         player.scheduleBuffer(
             buffer,
@@ -284,14 +325,14 @@ final class VirtualAudioOutput {
 
     func endSession(diagnosticsSession: AudioPathDiagnostics.Session) {
         diagnostics.endSession(diagnosticsSession)
-        flushPlayer()
+        pause()
     }
 
     /// Flushes shared playback when no RC003 diagnostic session owns it (for
     /// example the test-tone helper). It deliberately cannot update the remote
     /// diagnostics, so local audio never contaminates RC003 status.
     func endSession() {
-        flushPlayer()
+        pause()
     }
 
     /// Flushes PCM already queued on the player node — used when the local
@@ -308,7 +349,58 @@ final class VirtualAudioOutput {
         player.play()
     }
 
+    private func observeConfigurationChanges(for engine: AVAudioEngine) {
+        engineConfigurationGeneration &+= 1
+        let generation = engineConfigurationGeneration
+        engineConfigurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: engine,
+            queue: .main
+        ) { [weak self, weak engine] _ in
+            guard let self,
+                  let engine,
+                  self.engine === engine,
+                  self.engineConfigurationGeneration == generation
+            else { return }
+
+            if let selectedDevice = self.selectedDevice,
+               CoreAudioDeviceCatalog.outputDevices().contains(where: { $0.uid == selectedDevice.uid }),
+               self.currentOutputDeviceID() == selectedDevice.id,
+               (!self.sessionActive || engine.isRunning) {
+                AppLogger.shared.write("AUDIO ENGINE configuration_ignored reason=still_bound")
+                return
+            }
+            AppLogger.shared.write("AUDIO ENGINE configuration_changed")
+            self.onConfigurationChange?()
+        }
+    }
+
+    private func removeEngineConfigurationObserver() {
+        if let engineConfigurationObserver {
+            NotificationCenter.default.removeObserver(engineConfigurationObserver)
+            self.engineConfigurationObserver = nil
+        }
+        engineConfigurationGeneration &+= 1
+    }
+
+    private func currentOutputDeviceID() -> AudioDeviceID? {
+        guard let outputUnit = engine?.outputNode.audioUnit else { return nil }
+        var deviceID = AudioDeviceID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        guard AudioUnitGetProperty(
+            outputUnit,
+            kAudioOutputUnitProperty_CurrentDevice,
+            kAudioUnitScope_Global,
+            0,
+            &deviceID,
+            &size
+        ) == noErr else { return nil }
+        return deviceID
+    }
+
     func stop() {
+        removeEngineConfigurationObserver()
+        sessionActive = false
         player?.stop()
         engine?.stop()
         player = nil

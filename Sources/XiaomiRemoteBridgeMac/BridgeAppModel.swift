@@ -106,6 +106,8 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     private var started = false
     private var activeDeviceProfile: MacDeviceProfile?
     private var terminationObserver: NSObjectProtocol?
+    private var audioRecoveryWorkItem: DispatchWorkItem?
+    private var audioRecoveryGeneration: UInt64 = 0
     private lazy var audioDiagnosticsRefreshController = AudioDiagnosticsRefreshController {
         [weak self] in self?.refreshAudioPathSnapshot()
     }
@@ -126,6 +128,9 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     func startIfNeeded() {
         guard !started else { return }
         started = true
+        audioOutput.onConfigurationChange = { [weak self] in
+            self?.scheduleAudioRecovery(reason: "engine_configuration_change")
+        }
         refreshAudioDevices()
         refreshMicrophonePermission()
         activeDeviceProfile = settings.selectedDeviceProfile
@@ -174,6 +179,9 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
             updateVoiceFunctionKeyState(streaming: false)
             hidMonitor.stop()
             resetRemoteAudioDiagnostics()
+            audioRecoveryGeneration &+= 1
+            audioRecoveryWorkItem?.cancel()
+            audioRecoveryWorkItem = nil
             audioOutput.stop()
             voiceFunctionMapper.restore()
         }
@@ -211,15 +219,47 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         audioInputDevices = CoreAudioDeviceCatalog.inputDevices()
     }
 
-    func applyAudioSettings() {
+    func applyAudioSettings(preserveRemoteAudioSession: Bool = false) {
         cancelTestToneIfNeeded(statusMessage: "设备已更新，测试音已取消", logReason: "device_reconfigure")
-        resetRemoteAudioDiagnostics()
-        _ = audioOutput.configure(deviceUID: settings.selectedAudioDeviceUID)
+        if !preserveRemoteAudioSession {
+            resetRemoteAudioDiagnostics()
+        }
+        let configured = audioOutput.configure(deviceUID: settings.selectedAudioDeviceUID)
+        if configured, preserveRemoteAudioSession {
+            _ = audioOutput.start()
+        }
         audioStatus = audioOutput.status
         testToneStatus = audioOutput.isReadyForTestTone
             ? "可发送测试音"
             : "未选择语音输出设备或设备不可用"
         localMicBridge.refreshReadiness()
+    }
+
+    private func scheduleAudioRecovery(reason: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.started else { return }
+            guard !self.settings.selectedAudioDeviceUID.isEmpty else { return }
+
+            self.audioRecoveryGeneration &+= 1
+            let generation = self.audioRecoveryGeneration
+            self.audioRecoveryWorkItem?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self,
+                      self.started,
+                      self.audioRecoveryGeneration == generation
+                else { return }
+                AppLogger.shared.write("AUDIO RECOVERY begin reason=\(reason)")
+                self.refreshAudioDevices()
+                self.applyAudioSettings(preserveRemoteAudioSession: self.isStreaming)
+                AppLogger.shared.write(
+                    "AUDIO RECOVERY completed reason=\(reason) ready=\(self.audioOutput.isReadyForTestTone)"
+                )
+                self.audioRecoveryWorkItem = nil
+            }
+            self.audioRecoveryWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+            AppLogger.shared.write("AUDIO RECOVERY scheduled reason=\(reason)")
+        }
     }
 
     // MARK: Local Mac-keyboard Fn microphone compatibility
@@ -228,14 +268,20 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         localMicBridge.sampleSink = { [weak self] samples in
             self?.audioOutput.enqueue(samples: samples)
         }
+        localMicBridge.startOutput = { [weak self] in
+            self?.audioOutput.start() ?? false
+        }
         localMicBridge.flushOutput = { [weak self] in
             self?.audioOutput.flushPending()
+        }
+        localMicBridge.pauseOutput = { [weak self] in
+            self?.audioOutput.pause()
         }
         localMicBridge.outputContextProvider = { [weak self] in
             let output = self?.audioOutput.currentOutput
             return LocalMicrophoneBridge.OutputContext(
                 deviceUID: output?.uid ?? "",
-                isRunning: output?.isRunning ?? false
+                isConfigured: output?.isConfigured ?? false
             )
         }
         localMicBridge.gainProvider = { [weak self] in
@@ -521,6 +567,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     private func handleTestToneCompletion(generation: Int, finished: Bool) {
         guard generation == testToneGeneration, isPlayingTestTone else { return }
         isPlayingTestTone = false
+        audioOutput.endSession()
         testToneStatus = finished ? "测试音已完成" : "测试音已取消"
         AppLogger.shared.write("AUDIO TEST_TONE \(finished ? "finished" : "cut_short")")
     }
@@ -529,7 +576,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         guard isPlayingTestTone else { return }
         testToneGeneration &+= 1
         isPlayingTestTone = false
-        audioOutput.cancelTestTone()
+        audioOutput.endSession()
         testToneStatus = statusMessage
         AppLogger.shared.write("AUDIO TEST_TONE cancelled reason=\(logReason)")
     }
@@ -705,6 +752,10 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         // starts flowing to the shared output.
         localMicBridge.noteRemoteVoice(active: true)
         cancelTestToneIfNeeded(statusMessage: "RC003 语音进行中，已拒绝测试音", logReason: "voice_start")
+        if !audioOutput.start() {
+            audioStatus = audioOutput.status
+            scheduleAudioRecovery(reason: "voice_session_start_failed")
+        }
         remoteAudioDiagnosticsSession = audioPathDiagnostics.beginSession()
         audioDiagnosticsRefreshController.beginActiveSession()
         updateVoiceFunctionKeyState(streaming: true)
@@ -739,7 +790,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
 
     private func endRemoteAudioDiagnosticsSession() {
         guard let session = remoteAudioDiagnosticsSession else {
-            audioOutput.flushPending()
+            audioOutput.endSession()
             return
         }
         remoteAudioDiagnosticsSession = nil
@@ -751,7 +802,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         remoteAudioDiagnosticsSession = nil
         audioDiagnosticsRefreshController.reset(refreshNow: false)
         audioPathDiagnostics.reset()
-        audioOutput.flushPending()
+        audioOutput.endSession()
         refreshAudioPathSnapshot()
     }
 
