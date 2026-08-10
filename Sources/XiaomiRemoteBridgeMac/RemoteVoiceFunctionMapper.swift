@@ -131,6 +131,14 @@ enum RemoteVoiceFunctionMappingPolicy {
         mappings.filter { $0.source == remoteVoiceKey.source } == [remoteVoiceKey]
     }
 
+    static func applyState(
+        matchedCount: Int,
+        verifiedCount: Int
+    ) -> RemoteVoiceFunctionMappingApplyState {
+        guard matchedCount > 0 else { return .waitingForDevice }
+        return verifiedCount == matchedCount ? .applied : .failed
+    }
+
     static func restoring(
         originalVoiceMapping: HIDUsageMapping?,
         in current: [HIDUsageMapping]
@@ -139,6 +147,13 @@ enum RemoteVoiceFunctionMappingPolicy {
         guard let originalVoiceMapping else { return withoutVoiceKey }
         return withoutVoiceKey + [originalVoiceMapping]
     }
+}
+
+enum RemoteVoiceFunctionMappingApplyState: Equatable {
+    case idle
+    case waitingForDevice
+    case applied
+    case failed
 }
 
 final class RemoteVoiceFunctionMapper {
@@ -150,6 +165,7 @@ final class RemoteVoiceFunctionMapper {
 
     private var originalMappings: [UInt64: OriginalVoiceMapping] = [:]
     private(set) var isApplied = false
+    private(set) var applyState: RemoteVoiceFunctionMappingApplyState = .idle
 
     @discardableResult
     func apply() -> Bool {
@@ -179,7 +195,11 @@ final class RemoteVoiceFunctionMapper {
             }
         }
 
-        isApplied = appliedCount > 0
+        applyState = RemoteVoiceFunctionMappingPolicy.applyState(
+            matchedCount: matchedCount,
+            verifiedCount: appliedCount
+        )
+        isApplied = applyState == .applied
         AppLogger.shared.write(
             "VOICE FN MAPPING applied=\(isApplied) verified=\(appliedCount) matched=\(matchedCount)"
         )
@@ -264,6 +284,7 @@ final class RemoteVoiceFunctionMapper {
             originalMappings.removeValue(forKey: write.registryID)
         }
         isApplied = false
+        applyState = .idle
         AppLogger.shared.write("VOICE CUSTOM AUDIT safe targets=\(services.count)")
         return true
     }
@@ -278,6 +299,7 @@ final class RemoteVoiceFunctionMapper {
     func restore() -> Bool {
         guard !originalMappings.isEmpty else {
             isApplied = false
+            applyState = .idle
             return true
         }
 
@@ -318,7 +340,9 @@ final class RemoteVoiceFunctionMapper {
         // Clean when no present target service failed to restore. A device that is
         // absent (attempted == 0) is also clean: its service — and any mapping on
         // it — is gone until it reconnects, at which point apply/restore run afresh.
-        return restoredCount == attemptedCount
+        let restored = restoredCount == attemptedCount
+        applyState = restored ? .idle : .failed
+        return restored
     }
 
     private static func isTarget(_ service: IOHIDServiceClient) -> Bool {

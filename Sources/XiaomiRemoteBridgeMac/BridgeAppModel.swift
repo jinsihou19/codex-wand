@@ -2,6 +2,24 @@ import AppKit
 import Combine
 import Foundation
 
+enum HIDRuntimeState: Equatable {
+    case native
+    case listening
+    case permissionRequired
+    case unavailable
+    case unsupported
+}
+
+enum VoiceMappingRuntimeState: Equatable {
+    case waitingForModel
+    case waitingForDevice
+    case hardwareFn
+    case custom(String)
+    case disabled
+    case failed
+    case unsupported
+}
+
 final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     let settings = AppSettings()
     let launchAtLoginManager = LaunchAtLoginManager.shared
@@ -10,8 +28,10 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     let deviceProfileCatalog = DeviceProfileCatalog.loadBundled()
 
     @Published private(set) var connectionStatus = "正在初始化蓝牙"
+    @Published private(set) var bluetoothState: BluetoothBridgeState = .stopped
     @Published private(set) var hidStatus = "按键映射未启用"
     @Published private(set) var audioStatus = "未选择语音输出设备"
+    @Published private(set) var audioOutputState: AudioOutputRuntimeState = .unconfigured
     @Published private(set) var isStreaming = false
     @Published private(set) var audioDevices: [AudioDeviceInfo] = []
     @Published private(set) var audioInputDevices: [AudioDeviceInfo] = []
@@ -23,6 +43,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     /// the RC003 voice path is idle.
     @Published private(set) var audioPathSnapshot = AudioPathSnapshot.empty
     @Published private(set) var voiceShortcutStatus = "正在准备遥控器 Fn 硬件映射"
+    @Published private(set) var voiceMappingState: VoiceMappingRuntimeState = .waitingForModel
     @Published private(set) var localMicStatus = "兼容 Mac 键盘 Fn：已关闭"
     @Published private(set) var microphonePermission: MicrophoneAuthorization = .notDetermined
     /// Non-`.none` asks the app delegate to show an explicit setup reminder.
@@ -44,6 +65,15 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
 
     var djiMic2InputDevices: [AudioDeviceInfo] {
         audioInputDevices.filter { ExternalMicrophoneProfile.isDJIMic2(displayName: $0.name) }
+    }
+
+    var hidRuntimeState: HIDRuntimeState {
+        guard settings.selectedDeviceProfile == .xiaomiRC003 else { return .unsupported }
+        guard settings.customMappingEnabled else { return .native }
+        guard HIDRemoteMonitor.isInputMonitoringGranted,
+              KeyboardInjector.isAccessibilityTrusted
+        else { return .permissionRequired }
+        return hidMonitor.isReadingRemoteKeys ? .listening : .unavailable
     }
 
     private let audioPathDiagnostics = AudioPathDiagnostics()
@@ -136,11 +166,21 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         audioOutput.onConfigurationChange = { [weak self] in
             self?.scheduleAudioRecovery(reason: "engine_configuration_change")
         }
+        audioOutput.onRuntimeStateChange = { [weak self] state in
+            guard let self else { return }
+            if Thread.isMainThread {
+                self.audioOutputState = state
+            } else {
+                DispatchQueue.main.async { [weak self] in self?.audioOutputState = state }
+            }
+        }
+        audioOutputState = audioOutput.runtimeState
         refreshAudioDevices()
         refreshMicrophonePermission()
         activeDeviceProfile = settings.selectedDeviceProfile
         switch settings.selectedDeviceProfile {
         case .xiaomiRC003:
+            bluetoothState = .scanning
             startObservingSystemWake()
             configureLocalMicBridge()
             applyAudioSettings()
@@ -150,13 +190,16 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
             )
             hidStatus = "等待识别遥控器型号"
             voiceShortcutStatus = "等待识别遥控器型号"
+            voiceMappingState = .waitingForModel
             localMicBridge.setRemoteSourceReaderReady(false)
             bluetoothBridge.start()
         case .djiMic2:
+            bluetoothState = .stopped
             connectionStatus = djiMic2Status
             hidStatus = "DJI Mic 2 无可用的 macOS HID 按键映射"
             audioStatus = "由 macOS 系统输入直接管理"
             voiceShortcutStatus = "不注入 RC003 Fn 映射"
+            voiceMappingState = .unsupported
             localMicStatus = "DJI Mic 2 独立设备模式"
         }
         terminationObserver = NotificationCenter.default.addObserver(
@@ -249,6 +292,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
             self.terminationObserver = nil
         }
         started = false
+        bluetoothState = .stopped
         activeDeviceProfile = nil
         AppLogger.shared.write("APP STOP")
     }
@@ -528,6 +572,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
             // mapping so the remote no longer injects Fn/Globe while disabled.
             updateVoiceFunctionKeyState(streaming: false)
             mappingRestoreFailed = !voiceFunctionMapper.restore()
+            voiceMappingState = mappingRestoreFailed ? .failed : .disabled
             // Flush any residual PCM already queued on the output.
             resetRemoteAudioDiagnostics()
         }
@@ -766,6 +811,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         didChange state: BluetoothBridgeState
     ) {
         guard settings.selectedDeviceProfile == .xiaomiRC003 else { return }
+        bluetoothState = state
         if case .ready = state {
             _ = reconcileVoiceFunctionMapping(reason: "ble_ready")
         } else {
@@ -802,6 +848,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
             _ = voiceFunctionMapper.restore()
             hidStatus = "当前小米遥控器型号不受支持"
             voiceShortcutStatus = "未修改不受支持设备的语音键"
+            voiceMappingState = .unsupported
         }
     }
 
@@ -876,10 +923,18 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         // While the bridge is disabled the F5 key must stay native (its system
         // mapping was restored on disable); do not re-map it even if the device
         // (re)connects. Re-enabling re-applies the mapping through this same path.
-        guard bridgeEnabled,
-              let modelNumber = detectedXiaomiModelNumber,
-              XiaomiRemoteVariant.detected(fromModelNumber: modelNumber) != nil
-        else { return true }
+        guard bridgeEnabled else {
+            voiceMappingState = .disabled
+            return true
+        }
+        guard let modelNumber = detectedXiaomiModelNumber else {
+            voiceMappingState = .waitingForModel
+            return true
+        }
+        guard XiaomiRemoteVariant.detected(fromModelNumber: modelNumber) != nil else {
+            voiceMappingState = .unsupported
+            return true
+        }
         let binding = settings.binding(for: .microphone)
         if case .hardwareFn = binding {
             // Keep the proven device-scoped F5→Fn path for the default voice
@@ -893,14 +948,28 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
                 return false
             }
             voiceShortcutStatus = "语音键使用自定义快捷键：\(binding.displayName)"
+            voiceMappingState = .custom(binding.displayName)
             return true
         }
         let applied = voiceFunctionMapper.apply()
         AppLogger.shared.write("VOICE FN RECONCILE reason=\(reason) applied=\(applied)")
+        switch voiceFunctionMapper.applyState {
+        case .applied:
+            voiceMappingState = .hardwareFn
+        case .waitingForDevice, .idle:
+            voiceMappingState = .waitingForDevice
+        case .failed:
+            voiceMappingState = .failed
+        }
         if !isStreaming {
-            voiceShortcutStatus = applied
-                ? "遥控器语音键已硬件映射为 Fn"
-                : "等待遥控器 Fn 硬件映射"
+            switch voiceMappingState {
+            case .hardwareFn:
+                voiceShortcutStatus = "遥控器语音键已硬件映射为 Fn"
+            case .failed:
+                voiceShortcutStatus = "遥控器 Fn 映射写入后校验失败"
+            default:
+                voiceShortcutStatus = "等待遥控器 Fn 硬件映射"
+            }
         }
         return applied
     }
@@ -924,6 +993,14 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     private func fallBackToHardwareFn(reason: String) -> Bool {
         settings.setBinding(.hardwareFn, for: .microphone)
         let reconciled = voiceFunctionMapper.apply()
+        switch voiceFunctionMapper.applyState {
+        case .applied:
+            voiceMappingState = .hardwareFn
+        case .waitingForDevice, .idle:
+            voiceMappingState = .waitingForDevice
+        case .failed:
+            voiceMappingState = .failed
+        }
         voiceShortcutStatus = reconciled
             ? "自定义语音键未通过安全校验；已恢复硬件 Fn"
             : "语音键映射安全校验失败；已停止读取遥控器"

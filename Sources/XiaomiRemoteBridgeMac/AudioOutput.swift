@@ -9,6 +9,13 @@ struct AudioDeviceInfo: Identifiable, Equatable {
     let name: String
 }
 
+enum AudioOutputRuntimeState: Equatable {
+    case unconfigured
+    case idle
+    case running
+    case failed
+}
+
 enum CoreAudioDeviceCatalog {
     static func outputDevices() -> [AudioDeviceInfo] {
         devices(scope: kAudioDevicePropertyScopeOutput)
@@ -142,7 +149,9 @@ final class VirtualAudioOutput {
 
     private(set) var selectedDevice: AudioDeviceInfo?
     private(set) var status = "未选择语音输出设备"
+    private(set) var runtimeState: AudioOutputRuntimeState = .unconfigured
     var onConfigurationChange: (() -> Void)?
+    var onRuntimeStateChange: ((AudioOutputRuntimeState) -> Void)?
 
     init(diagnostics: AudioPathDiagnostics = AudioPathDiagnostics()) {
         self.diagnostics = diagnostics
@@ -164,6 +173,7 @@ final class VirtualAudioOutput {
         }
         guard let device = CoreAudioDeviceCatalog.outputDevices().first(where: { $0.uid == deviceUID }) else {
             status = "所选语音输出设备不可用"
+            updateRuntimeState(.failed)
             return false
         }
 
@@ -175,6 +185,7 @@ final class VirtualAudioOutput {
 
         guard let outputUnit = engine.outputNode.audioUnit else {
             status = "无法打开 CoreAudio 输出单元"
+            updateRuntimeState(.failed)
             return false
         }
         var deviceID = device.id
@@ -188,6 +199,7 @@ final class VirtualAudioOutput {
         )
         guard result == noErr else {
             status = "无法选择音频设备（错误 \(result)）"
+            updateRuntimeState(.failed)
             return false
         }
 
@@ -197,6 +209,7 @@ final class VirtualAudioOutput {
         selectedDevice = device
         observeConfigurationChanges(for: engine)
         status = "语音输出：\(device.name)"
+        updateRuntimeState(.idle)
         // Log de-identified: the device name/UID is shown in the UI status
         // above but must never be written to the on-disk log.
         AppLogger.shared.write("AUDIO READY state=paused")
@@ -225,11 +238,13 @@ final class VirtualAudioOutput {
                 player.play()
             }
             sessionActive = true
+            updateRuntimeState(.running)
             AppLogger.shared.write("AUDIO ENGINE resumed")
             return true
         } catch {
             sessionActive = false
             status = "启动音频输出失败：\(error.localizedDescription)"
+            updateRuntimeState(.failed)
             AppLogger.shared.write("AUDIO ERROR start_failed=\(error.localizedDescription)")
             return false
         }
@@ -245,6 +260,7 @@ final class VirtualAudioOutput {
         if engine.isRunning {
             engine.pause()
         }
+        updateRuntimeState(.idle)
         AppLogger.shared.write("AUDIO ENGINE paused")
     }
 
@@ -406,5 +422,12 @@ final class VirtualAudioOutput {
         player = nil
         engine = nil
         selectedDevice = nil
+        updateRuntimeState(.unconfigured)
+    }
+
+    private func updateRuntimeState(_ state: AudioOutputRuntimeState) {
+        guard runtimeState != state else { return }
+        runtimeState = state
+        onRuntimeStateChange?(state)
     }
 }

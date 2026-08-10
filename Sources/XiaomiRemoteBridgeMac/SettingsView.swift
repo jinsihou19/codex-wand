@@ -210,25 +210,34 @@ struct SettingsView: View {
             systemImage: "antenna.radiowaves.left.and.right",
             headerAccessory: AnyView(connectionOverviewActions)
         ) {
-            HStack(spacing: 10) {
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4),
+                spacing: 10
+            ) {
                 statusMetric(
                     title: "蓝牙",
                     value: compactConnectionStatus,
                     systemImage: "dot.radiowaves.left.and.right",
-                    tint: rc003Connected ? .green : .orange
-                )
-                audioStatusMetric(
-                    title: "语音",
-                    value: model.isStreaming ? "正在输入" : "等待按键",
-                    systemImage: model.isStreaming ? "mic.fill" : "mic",
-                    tint: model.isStreaming ? .green : .accentColor,
-                    level: model.audioPathSnapshot.queued.meterValue
+                    tint: bluetoothMetricTint
                 )
                 statusMetric(
-                    title: "按键桥接",
-                    value: compactHIDStatus,
+                    title: "HID 监听",
+                    value: hidMetricValue,
                     systemImage: "keyboard",
-                    tint: hidIsReady ? .green : .orange
+                    tint: hidMetricTint
+                )
+                statusMetric(
+                    title: "语音键",
+                    value: voiceMappingMetricValue,
+                    systemImage: voiceMappingSystemImage,
+                    tint: voiceMappingMetricTint
+                )
+                audioStatusMetric(
+                    title: "音频输出",
+                    value: audioOutputMetricValue,
+                    systemImage: audioOutputSystemImage,
+                    tint: audioOutputMetricTint,
+                    level: model.audioPathSnapshot.queued.meterValue
                 )
             }
         }
@@ -257,6 +266,8 @@ struct SettingsView: View {
                     bridgeHelpPopover
                 }
             }
+            statusRow("HID 监听", value: hidRuntimeDetail)
+            statusRow("语音键映射", value: voiceMappingDetail)
         }
 
         settingsCard("语音输出", systemImage: "waveform") {
@@ -282,7 +293,8 @@ struct SettingsView: View {
                     .font(.system(.body, design: .monospaced))
                     .frame(width: 52, alignment: .trailing)
             }
-            statusRow("音频状态", value: model.audioStatus)
+            statusRow("输出设备", value: model.audioStatus)
+            statusRow("音频引擎", value: audioOutputDetail)
             HStack {
                 Button("刷新音频设备") { model.refreshAudioDevices() }
                 Link("获取 BlackHole", destination: URL(string: "https://existential.audio/blackhole/")!)
@@ -827,25 +839,123 @@ struct SettingsView: View {
     }
 
     private var rc003Connected: Bool {
-        model.connectionStatus.contains("已连接")
+        if case .ready = model.bluetoothState { return true }
+        return false
     }
 
     private var compactConnectionStatus: String {
-        if rc003Connected { return "已连接" }
-        if model.connectionStatus.contains("连接中") || model.connectionStatus.contains("正在") {
-            return "连接中"
+        switch model.bluetoothState {
+        case .ready: return "已连接"
+        case .scanning, .connecting, .discovering, .reconnecting: return "连接中"
+        case .stopped, .bluetoothUnavailable, .failed: return "未连接"
         }
-        return "未连接"
     }
 
-    private var hidIsReady: Bool {
-        let status = model.hidStatus
-        let hasReadySignal = status.contains("监听") || status.contains("读取中") || status.contains("已连接")
-        return hasReadySignal && !status.contains("未读取") && !status.contains("需要")
+    private var bluetoothMetricTint: Color {
+        switch model.bluetoothState {
+        case .ready: return .green
+        case .failed, .bluetoothUnavailable: return .red
+        case .stopped, .scanning, .connecting, .discovering, .reconnecting: return .orange
+        }
     }
 
-    private var compactHIDStatus: String {
-        hidIsReady ? "监听中" : "未就绪"
+    private var hidMetricValue: String {
+        switch model.hidRuntimeState {
+        case .native: return "系统原生"
+        case .listening: return "监听中"
+        case .permissionRequired: return "需要权限"
+        case .unavailable: return "未就绪"
+        case .unsupported: return "不适用"
+        }
+    }
+
+    private var hidMetricTint: Color {
+        switch model.hidRuntimeState {
+        case .native, .listening: return .green
+        case .permissionRequired, .unavailable: return .orange
+        case .unsupported: return .secondary
+        }
+    }
+
+    private var hidRuntimeDetail: String {
+        switch model.hidRuntimeState {
+        case .native: return "按键由 macOS 原生处理"
+        case .listening, .permissionRequired, .unavailable: return model.hidStatus
+        case .unsupported: return "当前设备不使用 RC003 HID 监听"
+        }
+    }
+
+    private var voiceMappingMetricValue: String {
+        switch model.voiceMappingState {
+        case .waitingForModel: return "等待型号"
+        case .waitingForDevice: return "等待设备"
+        case .hardwareFn: return "Fn 已启用"
+        case .custom: return "自定义"
+        case .disabled: return "已停用"
+        case .failed: return "恢复失败"
+        case .unsupported: return "不适用"
+        }
+    }
+
+    private var voiceMappingMetricTint: Color {
+        switch model.voiceMappingState {
+        case .hardwareFn, .custom: return .green
+        case .waitingForModel, .waitingForDevice: return .orange
+        case .failed: return .red
+        case .disabled, .unsupported: return .secondary
+        }
+    }
+
+    private var voiceMappingSystemImage: String {
+        switch model.voiceMappingState {
+        case .custom: return "command"
+        default: return "globe"
+        }
+    }
+
+    private var voiceMappingDetail: String {
+        switch model.voiceMappingState {
+        case .waitingForModel: return "等待识别遥控器型号"
+        case .waitingForDevice: return "等待遥控器 HID 服务出现后恢复 F5 → Fn"
+        case .hardwareFn: return "F5 → Fn 已写入并读回验证"
+        case let .custom(name): return "语音键使用自定义快捷键：\(name)"
+        case .disabled: return "桥接已停用；遥控器按键保持系统原行为"
+        case .failed: return "Fn 映射写入或读回验证失败"
+        case .unsupported: return "当前设备不使用 RC003 Fn 映射"
+        }
+    }
+
+    private var audioOutputMetricValue: String {
+        switch model.audioOutputState {
+        case .unconfigured: return "未选择"
+        case .idle: return "空闲"
+        case .running: return "输出中"
+        case .failed: return "异常"
+        }
+    }
+
+    private var audioOutputMetricTint: Color {
+        switch model.audioOutputState {
+        case .unconfigured: return .secondary
+        case .idle: return .accentColor
+        case .running: return .green
+        case .failed: return .red
+        }
+    }
+
+    private var audioOutputSystemImage: String {
+        model.audioOutputState == .running ? "waveform.circle.fill" : "waveform.circle"
+    }
+
+    private var audioOutputDetail: String {
+        switch model.audioOutputState {
+        case .unconfigured, .failed: return model.audioStatus
+        case .idle: return "已配置；语音键按下时启动"
+        case .running:
+            if model.isStreaming { return "正在输出遥控器语音" }
+            if model.isPlayingTestTone { return "正在输出测试音" }
+            return "正在输出本机麦克风"
+        }
     }
 
     private var activeDeviceTint: Color {

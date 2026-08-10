@@ -35,6 +35,7 @@ struct TestToneTests {
 
     @Test func audioOutputFailsClosedWithoutAConfiguredDevice() {
         let output = VirtualAudioOutput()
+        #expect(output.runtimeState == .unconfigured)
         #expect(!output.isReadyForTestTone)
         #expect(!output.enqueue(samples: [1, 2, 3]))
 

@@ -49,6 +49,25 @@ struct RemoteVoiceFunctionMapperTests {
         ]))
     }
 
+    @Test func applyStateSeparatesMissingDeviceFromVerificationFailure() {
+        #expect(RemoteVoiceFunctionMappingPolicy.applyState(
+            matchedCount: 0,
+            verifiedCount: 0
+        ) == .waitingForDevice)
+        #expect(RemoteVoiceFunctionMappingPolicy.applyState(
+            matchedCount: 1,
+            verifiedCount: 1
+        ) == .applied)
+        #expect(RemoteVoiceFunctionMappingPolicy.applyState(
+            matchedCount: 1,
+            verifiedCount: 0
+        ) == .failed)
+        #expect(RemoteVoiceFunctionMappingPolicy.applyState(
+            matchedCount: 2,
+            verifiedCount: 1
+        ) == .failed)
+    }
+
     @Test func restorePreservesUnrelatedChangesMadeWhileRunning() {
         let originalVoice = HIDUsageMapping(
             source: RemoteVoiceFunctionMappingPolicy.remoteVoiceKey.source,
