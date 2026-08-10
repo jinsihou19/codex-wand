@@ -438,7 +438,7 @@ final class HIDRemoteMonitor {
         let repeatable: Set<RemoteButton> = [
             .up, .down, .left, .right, .back, .volumeUp, .volumeDown,
         ]
-        guard repeatable.contains(button), !binding.isDisabled else { return }
+        guard repeatable.contains(button), binding.allowsRepeat else { return }
 
         let timer = DispatchSource.makeTimerSource(queue: .main)
         let interval: DispatchTimeInterval = button == .back ? .milliseconds(50) : .milliseconds(100)

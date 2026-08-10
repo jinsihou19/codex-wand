@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 enum RemoteButton: String, CaseIterable, Codable, Identifiable {
@@ -104,6 +105,78 @@ enum RemoteEventEdge: Equatable {
     case up
 }
 
+enum ApplicationFocusStrategy: Equatable {
+    case accessibilityComposer
+}
+
+enum PresetApplication: String, CaseIterable, Identifiable {
+    case remoteMic
+    case codex
+    case claude
+    case cmux
+    case weChat
+    case cursor
+    case xcode
+    case slack
+    case weCom
+    case neteaseMusic
+    case chrome
+    case safari
+    case zed
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .remoteMic: return "Remote Mic"
+        case .codex: return "Codex"
+        case .claude: return "Claude"
+        case .cmux: return "cmux"
+        case .weChat: return "微信"
+        case .cursor: return "Cursor"
+        case .xcode: return "Xcode"
+        case .slack: return "Slack"
+        case .weCom: return "企业微信"
+        case .neteaseMusic: return "网易云音乐"
+        case .chrome: return "Chrome"
+        case .safari: return "Safari"
+        case .zed: return "Zed"
+        }
+    }
+
+    var bundleIdentifier: String {
+        switch self {
+        case .remoteMic: return "com.hd838a.RemoteMic"
+        case .codex: return "com.openai.codex"
+        case .claude: return "com.anthropic.claudefordesktop"
+        case .cmux: return "com.cmuxterm.app"
+        case .weChat: return "com.tencent.xinWeChat"
+        case .cursor: return "com.todesktop.230313mzl4w4u92"
+        case .xcode: return "com.apple.dt.Xcode"
+        case .slack: return "com.tinyspeck.slackmacgap"
+        case .weCom: return "com.tencent.WeWorkMac"
+        case .neteaseMusic: return "com.netease.163music"
+        case .chrome: return "com.google.Chrome"
+        case .safari: return "com.apple.Safari"
+        case .zed: return "dev.zed.Zed"
+        }
+    }
+
+    var focusStrategy: ApplicationFocusStrategy? {
+        switch self {
+        case .codex, .claude: return .accessibilityComposer
+        default: return nil
+        }
+    }
+
+    static var installedBundleIdentifiers: Set<String> {
+        Set(allCases.compactMap { application in
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: application.bundleIdentifier)
+                .map { _ in application.bundleIdentifier }
+        })
+    }
+}
+
 enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case disabled
     case escape
@@ -121,6 +194,19 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case volumeDown
     case volumeMute
     case playPause
+    case openRemoteMic
+    case openCodex
+    case openClaude
+    case openCmux
+    case openWeChat
+    case openCursor
+    case openXcode
+    case openSlack
+    case openWeCom
+    case openNeteaseMusic
+    case openChrome
+    case openSafari
+    case openZed
 
     var id: String { rawValue }
 
@@ -142,6 +228,52 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .volumeDown: return "系统音量 -"
         case .volumeMute: return "系统静音"
         case .playPause: return "播放 / 暂停"
+        case .openRemoteMic: return "打开 Remote Mic"
+        case .openCodex: return "打开 Codex"
+        case .openClaude: return "打开 Claude"
+        case .openCmux: return "打开 cmux"
+        case .openWeChat: return "打开微信"
+        case .openCursor: return "打开 Cursor"
+        case .openXcode: return "打开 Xcode"
+        case .openSlack: return "打开 Slack"
+        case .openWeCom: return "打开企业微信"
+        case .openNeteaseMusic: return "打开网易云音乐"
+        case .openChrome: return "打开 Chrome"
+        case .openSafari: return "打开 Safari"
+        case .openZed: return "打开 Zed"
+        }
+    }
+
+    var presetApplication: PresetApplication? {
+        switch self {
+        case .openRemoteMic: return .remoteMic
+        case .openCodex: return .codex
+        case .openClaude: return .claude
+        case .openCmux: return .cmux
+        case .openWeChat: return .weChat
+        case .openCursor: return .cursor
+        case .openXcode: return .xcode
+        case .openSlack: return .slack
+        case .openWeCom: return .weCom
+        case .openNeteaseMusic: return .neteaseMusic
+        case .openChrome: return .chrome
+        case .openSafari: return .safari
+        case .openZed: return .zed
+        default: return nil
+        }
+    }
+
+    var allowsRepeat: Bool {
+        presetApplication == nil
+    }
+
+    static func pickerActions(
+        installedBundleIdentifiers: Set<String>,
+        current: ButtonAction
+    ) -> [ButtonAction] {
+        allCases.filter { action in
+            guard let application = action.presetApplication else { return true }
+            return installedBundleIdentifiers.contains(application.bundleIdentifier) || action == current
         }
     }
 }
@@ -220,6 +352,14 @@ enum ButtonBinding: Codable, Equatable {
     var isDisabled: Bool {
         if case .preset(.disabled) = self { return true }
         return false
+    }
+
+    var allowsRepeat: Bool {
+        switch self {
+        case let .preset(action): return !isDisabled && action.allowsRepeat
+        case .shortcut: return true
+        case .hardwareFn: return false
+        }
     }
 }
 

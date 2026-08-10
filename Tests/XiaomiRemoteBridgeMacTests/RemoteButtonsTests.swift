@@ -206,6 +206,74 @@ struct RemoteButtonsTests {
         #expect(ButtonAction.appSwitcher.displayName == "切换应用（Command-Tab）")
     }
 
+    @Test func applicationActionsAreFilteredAndNeverRepeated() {
+        let installed = Set([PresetApplication.chrome.bundleIdentifier])
+        let actions = ButtonAction.pickerActions(
+            installedBundleIdentifiers: installed,
+            current: .openClaude
+        )
+
+        #expect(actions.contains(.openChrome))
+        #expect(actions.contains(.openClaude))
+        #expect(!actions.contains(.openCodex))
+        #expect(ButtonAction.openChrome.presetApplication == .chrome)
+        #expect(!ButtonAction.openChrome.allowsRepeat)
+        #expect(!ButtonBinding.preset(.openChrome).allowsRepeat)
+        #expect(ButtonBinding.preset(.arrowUp).allowsRepeat)
+    }
+
+    @Test func codexLaunchRequestsAccessibilityComposerFocus() {
+        var focusedApplication: PresetApplication?
+        var focusedProcessIdentifier: pid_t?
+
+        #expect(KeyboardInjector.send(
+            .openCodex,
+            applicationURL: { _ in URL(fileURLWithPath: "/Applications/Codex.app") },
+            applicationOpener: { _, _, completion in completion(4_242, nil) },
+            applicationFocuser: { _, application, processIdentifier, _ in
+                focusedApplication = application
+                focusedProcessIdentifier = processIdentifier
+            }
+        ))
+        #expect(PresetApplication.codex.focusStrategy == .accessibilityComposer)
+        #expect(focusedApplication == .codex)
+        #expect(focusedProcessIdentifier == 4_242)
+    }
+
+    @Test func composerCandidateRankingPrefersCodexMessageInput() {
+        let windowFrame = CGRect(x: 0, y: 0, width: 1_000, height: 800)
+        let candidates = [
+            KeyboardInjector.AccessibilityTextCandidate(
+                role: "AXTextField",
+                identifier: "global-search",
+                title: "Search",
+                description: "",
+                help: "",
+                placeholder: "Search conversations",
+                context: "",
+                frame: CGRect(x: 100, y: 60, width: 500, height: 36),
+                enabled: true
+            ),
+            KeyboardInjector.AccessibilityTextCandidate(
+                role: "AXTextArea",
+                identifier: "prompt-editor",
+                title: "Message ChatGPT",
+                description: "",
+                help: "",
+                placeholder: "Message ChatGPT",
+                context: "conversation composer",
+                frame: CGRect(x: 100, y: 620, width: 800, height: 120),
+                enabled: true
+            ),
+        ]
+
+        #expect(KeyboardInjector.bestComposerCandidateIndex(
+            candidates,
+            windowFrame: windowFrame
+        ) == 1)
+        #expect(KeyboardInjector.composerCandidateScore(candidates[0], windowFrame: windowFrame) == nil)
+    }
+
     @Test func menuDefaultBindingStaysContextMenu() {
         #expect(AppSettings.defaultBindings[.menu] == .preset(.contextMenu))
         #expect(AppSettings.defaultBindings[.tv] == .preset(.appSwitcher))

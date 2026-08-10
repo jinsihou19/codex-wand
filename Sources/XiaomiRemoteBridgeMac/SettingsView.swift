@@ -548,7 +548,9 @@ struct SettingsView: View {
     }
 
     private func mappingRow(_ button: RemoteButton) -> some View {
-        HStack(spacing: 10) {
+        let installedBundleIdentifiers = PresetApplication.installedBundleIdentifiers
+        let currentAction = settings.action(for: button)
+        return HStack(spacing: 10) {
             Button {
                 selectedRemoteButton = button
             } label: {
@@ -580,8 +582,16 @@ struct SettingsView: View {
                     Button("硬件 Fn（默认语音）") { setBinding(.hardwareFn, for: button) }
                     Button("禁用") { setBinding(.preset(.disabled), for: button) }
                 } else {
-                    ForEach(ButtonAction.allCases) { action in
-                        Button(action.displayName) { setBinding(.preset(action), for: button) }
+                    ForEach(ButtonAction.pickerActions(
+                        installedBundleIdentifiers: installedBundleIdentifiers,
+                        current: currentAction
+                    )) { action in
+                        let unavailable = action.presetApplication.map {
+                            !installedBundleIdentifiers.contains($0.bundleIdentifier)
+                        } ?? false
+                        Button(
+                            action.displayName + (unavailable ? "（未安装）" : "")
+                        ) { setBinding(.preset(action), for: button) }
                     }
                 }
                 Divider()
