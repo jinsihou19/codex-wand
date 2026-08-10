@@ -106,10 +106,16 @@ test -d "$SPARKLE_VERSION_DIR/XPCServices/Downloader.xpc"
 test -x "$SPARKLE_VERSION_DIR/Autoupdate"
 test -d "$SPARKLE_VERSION_DIR/Updater.app"
 
+HARDENED_RUNTIME=0
+
 sign_sparkle_components() {
   local identity="$1"
   shift
-  local common_args=(--force --options runtime --sign "$identity" "$@")
+  local common_args=(--force)
+  if [[ "$HARDENED_RUNTIME" -eq 1 ]]; then
+    common_args+=(--options runtime)
+  fi
+  common_args+=(--sign "$identity" "$@")
 
   codesign "${common_args[@]}" \
     "$SPARKLE_VERSION_DIR/XPCServices/Installer.xpc"
@@ -122,6 +128,7 @@ sign_sparkle_components() {
 
 if [[ "$RELEASE_SIGN" -eq 1 ]]; then
   print "codesign identity: Developer ID Application (release)"
+  HARDENED_RUNTIME=1
   sign_sparkle_components "$LOCAL_SIGNING_IDENTITY" --timestamp
   codesign \
     --force \
@@ -132,6 +139,7 @@ if [[ "$RELEASE_SIGN" -eq 1 ]]; then
     "$APP_DIR"
 elif rg -Fq "\"$LOCAL_SIGNING_IDENTITY\"" <<<"$AVAILABLE_SIGNING_IDENTITIES"; then
   print "codesign identity: $LOCAL_SIGNING_IDENTITY"
+  HARDENED_RUNTIME=1
   sign_sparkle_components "$LOCAL_SIGNING_IDENTITY"
   codesign \
     --force \
@@ -140,9 +148,9 @@ elif rg -Fq "\"$LOCAL_SIGNING_IDENTITY\"" <<<"$AVAILABLE_SIGNING_IDENTITIES"; th
     --sign "$LOCAL_SIGNING_IDENTITY" \
     "$APP_DIR"
 else
-  print "codesign identity: ad-hoc fallback"
+  print "codesign identity: ad-hoc fallback (hardened runtime disabled for bundled Sparkle)"
   sign_sparkle_components -
-  codesign --force --entitlements "$ENTITLEMENTS" --options runtime --sign - "$APP_DIR"
+  codesign --force --entitlements "$ENTITLEMENTS" --sign - "$APP_DIR"
 fi
 codesign --verify --deep --strict "$APP_DIR"
 

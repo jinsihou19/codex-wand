@@ -79,6 +79,12 @@ test "$(plutil -extract SUVerifyUpdateBeforeExtraction raw -o - "$PLIST")" = "tr
 test "$(plutil -extract CFBundleShortVersionString raw -o - "$SPARKLE_VERSION_DIR/Resources/Info.plist")" = "2.9.2"
 
 codesign --verify --deep --strict "$APP"
+SIGNATURE_DETAILS="$(codesign -dv --verbose=4 "$APP" 2>&1)"
+if rg -q '^Signature=adhoc$' <<<"$SIGNATURE_DETAILS" && \
+   rg -q '^CodeDirectory .*flags=.*\(.*runtime' <<<"$SIGNATURE_DETAILS"; then
+  print -u2 "ad-hoc app must not use hardened runtime with bundled Sparkle"
+  exit 1
+fi
 EXPECTED_ENTITLEMENTS="$(plutil -convert xml1 -o - "$ENTITLEMENTS")"
 SIGNED_ENTITLEMENTS="$(codesign -d --entitlements :- "$APP" 2>/dev/null)"
 NORMALIZED_SIGNED_ENTITLEMENTS="$(plutil -convert xml1 -o - - <<<"$SIGNED_ENTITLEMENTS")"
