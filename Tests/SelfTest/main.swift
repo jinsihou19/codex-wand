@@ -953,6 +953,35 @@ check(
     "menu default stays contextMenu (Shift-F10); TV stays appSwitcher (Command-Tab)"
 )
 
+let applicationPickerActions = ButtonAction.pickerActions(
+    installedBundleIdentifiers: [
+        PresetApplication.codex.bundleIdentifier,
+        PresetApplication.chrome.bundleIdentifier,
+    ],
+    current: .openClaude
+)
+check(
+    applicationPickerActions.contains(.openCodex) &&
+        !applicationPickerActions.contains(.openClaude) &&
+        !applicationPickerActions.contains(.openChrome),
+    "application picker keeps only Codex as a preset"
+)
+
+let customApplicationBinding = ButtonBinding.application(
+    CustomApplication(url: URL(fileURLWithPath: "/Applications/Example.app"))
+)
+if let encoded = try? JSONEncoder().encode(customApplicationBinding),
+   let decoded = try? JSONDecoder().decode(ButtonBinding.self, from: encoded) {
+    check(
+        decoded == customApplicationBinding &&
+            customApplicationBinding.displayName == "打开 Example" &&
+            !customApplicationBinding.allowsRepeat,
+        "custom application binding persists and does not repeat"
+    )
+} else {
+    check(false, "custom application binding persists and does not repeat")
+}
+
 let customChord = KeyChord(
     keyCode: 35,
     keyLabel: "P",

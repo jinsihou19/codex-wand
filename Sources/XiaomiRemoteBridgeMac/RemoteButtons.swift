@@ -177,6 +177,32 @@ enum PresetApplication: String, CaseIterable, Identifiable {
     }
 }
 
+struct CustomApplication: Codable, Equatable {
+    let path: String
+    let bundleIdentifier: String?
+    let name: String
+
+    init(url: URL) {
+        let bundle = Bundle(url: url)
+        path = url.path
+        bundleIdentifier = bundle?.bundleIdentifier
+        name = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+            ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
+            ?? url.deletingPathExtension().lastPathComponent
+    }
+
+    var displayName: String { "打开 \(name)" }
+
+    var resolvedURL: URL? {
+        let url = URL(fileURLWithPath: path)
+        if FileManager.default.fileExists(atPath: url.path) {
+            return url
+        }
+        guard let bundleIdentifier else { return nil }
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)
+    }
+}
+
 enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case disabled
     case escape
@@ -263,6 +289,10 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         }
     }
 
+    var isSelectablePresetApplication: Bool {
+        self == .openCodex
+    }
+
     var allowsRepeat: Bool {
         presetApplication == nil
     }
@@ -273,6 +303,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     ) -> [ButtonAction] {
         allCases.filter { action in
             guard let application = action.presetApplication else { return true }
+            guard action.isSelectablePresetApplication else { return false }
             return installedBundleIdentifiers.contains(application.bundleIdentifier) || action == current
         }
     }
@@ -309,17 +340,20 @@ struct KeyChord: Codable, Equatable, Hashable {
 
 enum ButtonBinding: Codable, Equatable {
     case preset(ButtonAction)
+    case application(CustomApplication)
     case shortcut(KeyChord)
     case hardwareFn
 
-    private enum CodingKeys: String, CodingKey { case type, action, chord }
-    private enum Kind: String, Codable { case preset, shortcut, hardwareFn }
+    private enum CodingKeys: String, CodingKey { case type, action, application, chord }
+    private enum Kind: String, Codable { case preset, application, shortcut, hardwareFn }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         switch try container.decode(Kind.self, forKey: .type) {
         case .preset:
             self = .preset(try container.decode(ButtonAction.self, forKey: .action))
+        case .application:
+            self = .application(try container.decode(CustomApplication.self, forKey: .application))
         case .shortcut:
             self = .shortcut(try container.decode(KeyChord.self, forKey: .chord))
         case .hardwareFn:
@@ -333,6 +367,9 @@ enum ButtonBinding: Codable, Equatable {
         case let .preset(action):
             try container.encode(Kind.preset, forKey: .type)
             try container.encode(action, forKey: .action)
+        case let .application(application):
+            try container.encode(Kind.application, forKey: .type)
+            try container.encode(application, forKey: .application)
         case let .shortcut(chord):
             try container.encode(Kind.shortcut, forKey: .type)
             try container.encode(chord, forKey: .chord)
@@ -344,6 +381,7 @@ enum ButtonBinding: Codable, Equatable {
     var displayName: String {
         switch self {
         case let .preset(action): return action.displayName
+        case let .application(application): return application.displayName
         case let .shortcut(chord): return chord.displayName
         case .hardwareFn: return "硬件 Fn（默认语音）"
         }
@@ -357,6 +395,7 @@ enum ButtonBinding: Codable, Equatable {
     var allowsRepeat: Bool {
         switch self {
         case let .preset(action): return !isDisabled && action.allowsRepeat
+        case .application: return false
         case .shortcut: return true
         case .hardwareFn: return false
         }

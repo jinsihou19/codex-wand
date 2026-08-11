@@ -206,20 +206,34 @@ struct RemoteButtonsTests {
         #expect(ButtonAction.appSwitcher.displayName == "切换应用（Command-Tab）")
     }
 
-    @Test func applicationActionsAreFilteredAndNeverRepeated() {
-        let installed = Set([PresetApplication.chrome.bundleIdentifier])
+    @Test func onlyCodexIsSelectableAsPresetAndApplicationsNeverRepeat() {
+        let installed = Set([PresetApplication.codex.bundleIdentifier, PresetApplication.chrome.bundleIdentifier])
         let actions = ButtonAction.pickerActions(
             installedBundleIdentifiers: installed,
             current: .openClaude
         )
 
-        #expect(actions.contains(.openChrome))
-        #expect(actions.contains(.openClaude))
-        #expect(!actions.contains(.openCodex))
+        #expect(actions.contains(.openCodex))
+        #expect(!actions.contains(.openClaude))
+        #expect(!actions.contains(.openChrome))
         #expect(ButtonAction.openChrome.presetApplication == .chrome)
         #expect(!ButtonAction.openChrome.allowsRepeat)
         #expect(!ButtonBinding.preset(.openChrome).allowsRepeat)
         #expect(ButtonBinding.preset(.arrowUp).allowsRepeat)
+    }
+
+    @Test func customApplicationBindingRoundTrips() throws {
+        let url = URL(fileURLWithPath: "/Applications/Example.app")
+        let application = CustomApplication(url: url)
+        let binding = ButtonBinding.application(application)
+        let decoded = try JSONDecoder().decode(
+            ButtonBinding.self,
+            from: JSONEncoder().encode(binding)
+        )
+
+        #expect(decoded == binding)
+        #expect(binding.displayName == "打开 Example")
+        #expect(!binding.allowsRepeat)
     }
 
     @Test func codexLaunchRequestsAccessibilityComposerFocus() {

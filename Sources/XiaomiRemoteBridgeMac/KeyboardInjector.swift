@@ -183,8 +183,31 @@ enum KeyboardInjector {
     static func send(_ binding: ButtonBinding) -> Bool {
         switch binding {
         case let .preset(action): return send(action)
+        case let .application(application):
+            open(application)
+            return true
         case let .shortcut(chord): return send(chord, edge: nil)
         case .hardwareFn: return true
+        }
+    }
+
+    private static func open(_ application: CustomApplication) {
+        guard let url = application.resolvedURL else {
+            AppLogger.shared.write("APP ACTION unavailable path=\(application.path)")
+            return
+        }
+
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        configuration.createsNewApplicationInstance = false
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
+            if let error {
+                AppLogger.shared.write(
+                    "APP ACTION failed path=\(application.path) error=\(error.localizedDescription)"
+                )
+            } else {
+                AppLogger.shared.write("APP ACTION opened path=\(application.path)")
+            }
         }
     }
 

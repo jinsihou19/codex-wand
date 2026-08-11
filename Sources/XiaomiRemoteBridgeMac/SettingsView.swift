@@ -605,6 +605,7 @@ struct SettingsView: View {
                             action.displayName + (unavailable ? "（未安装）" : "")
                         ) { setBinding(.preset(action), for: button) }
                     }
+                    Button("自定义打开应用…") { chooseApplication(for: button) }
                 }
                 Divider()
                 Button("录制自定义快捷键…") { recordingRemoteButton = button }
@@ -644,6 +645,18 @@ struct SettingsView: View {
         } else {
             settings.setBinding(binding, for: button)
         }
+    }
+
+    private func chooseApplication(for button: RemoteButton) {
+        let panel = NSOpenPanel()
+        panel.title = "选择要打开的应用"
+        panel.prompt = "选择"
+        panel.allowedFileTypes = ["app"]
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        setBinding(.application(CustomApplication(url: url)), for: button)
     }
 
     private var permissionsTab: some View {
