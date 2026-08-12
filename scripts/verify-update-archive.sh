@@ -94,7 +94,7 @@ test "$ENCLOSURE_LENGTH" = "$(stat -f %z "$ARCHIVE")"
 test "$ENCLOSURE_TYPE" = "application/octet-stream"
 test "$ITEM_VERSION" = "$BUILD"
 test "$ITEM_SHORT_VERSION" = "$VERSION"
-test "$MINIMUM_SYSTEM_VERSION" = "11.0"
+test "$MINIMUM_SYSTEM_VERSION" = "12.0"
 test -n "$ENCLOSURE_SIGNATURE"
 
 SPARKLE_TOOLS="$($ROOT/scripts/prepare-sparkle-tools.sh "$WORK_DIR/sparkle-tools")"

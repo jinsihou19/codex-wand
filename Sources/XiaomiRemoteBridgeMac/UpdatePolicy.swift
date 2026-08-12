@@ -1,7 +1,7 @@
 import Foundation
 
 enum UpdatePolicy {
-    static let feedURLString = "https://raw.githubusercontent.com/jinsihou19/codex-wand/main/appcast.xml"
+    static let feedURLString = "https://github.com/jinsihou19/codex-wand/releases/latest/download/appcast.xml"
     static let scheduledCheckInterval: TimeInterval = 86_400
     static let allowsAutomaticInstallation = false
 

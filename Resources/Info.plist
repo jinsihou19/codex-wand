@@ -23,7 +23,7 @@
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>LSMinimumSystemVersion</key>
-    <string>11.0</string>
+    <string>12.0</string>
     <key>LSUIElement</key>
     <false/>
     <key>NSBluetoothAlwaysUsageDescription</key>
@@ -35,7 +35,7 @@
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>SUFeedURL</key>
-    <string>https://raw.githubusercontent.com/jinsihou19/codex-wand/main/appcast.xml</string>
+    <string>https://github.com/jinsihou19/codex-wand/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>vRQ2t4CnWnEM19EJfLsWpD3IMfpsZr3WlvQ3eAydceg=</string>
     <key>SUEnableAutomaticChecks</key>

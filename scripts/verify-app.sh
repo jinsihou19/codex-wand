@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT="${0:A:h:h}"
 ENTITLEMENTS="$ROOT/Resources/XiaomiRemoteBridgeMac.entitlements"
-EXPECTED_RELEASE_TEAM_ID="T486HD59BP"
-EXPECTED_DEPLOYMENT_TARGET="${OVB_MACOS_DEPLOYMENT_TARGET:-11.0}"
+EXPECTED_RELEASE_TEAM_ID="${APPLE_TEAM_ID:-T486HD59BP}"
+EXPECTED_DEPLOYMENT_TARGET="${OVB_MACOS_DEPLOYMENT_TARGET:-12.0}"
 UNIVERSAL=0
 REQUIRE_DEVELOPER_ID=0
 APP=""
@@ -77,7 +77,7 @@ test "$(plutil -extract LSMinimumSystemVersion raw -o - "$PLIST")" = \
 test -n "$(plutil -extract NSBluetoothAlwaysUsageDescription raw -o - "$PLIST")"
 test -n "$(plutil -extract NSMicrophoneUsageDescription raw -o - "$PLIST")"
 test "$(plutil -extract SUFeedURL raw -o - "$PLIST")" = \
-  "https://raw.githubusercontent.com/jinsihou19/codex-wand/main/appcast.xml"
+  "https://github.com/jinsihou19/codex-wand/releases/latest/download/appcast.xml"
 test "$(plutil -extract SUPublicEDKey raw -o - "$PLIST")" = \
   "vRQ2t4CnWnEM19EJfLsWpD3IMfpsZr3WlvQ3eAydceg="
 test "$(plutil -extract SUEnableAutomaticChecks raw -o - "$PLIST")" = "true"

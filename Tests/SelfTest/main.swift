@@ -41,7 +41,7 @@ private func catalogFixture(id: String, status: String = "implemented") -> Strin
 }
 
 check(
-    UpdatePolicy.feedURLString == "https://raw.githubusercontent.com/jinsihou19/codex-wand/main/appcast.xml" &&
+    UpdatePolicy.feedURLString == "https://github.com/jinsihou19/codex-wand/releases/latest/download/appcast.xml" &&
         UpdatePolicy.scheduledCheckInterval == 86_400 &&
         !UpdatePolicy.allowsAutomaticInstallation,
     "update policy pins the official feed, daily interval, and user-confirmed installation"
@@ -824,7 +824,7 @@ check(
             format: .xml,
             options: 0
         )) != nil,
-    "macOS 11/12 login agent uses the bundle identity and an Aqua session"
+    "macOS 12 login agent uses the bundle identity and an Aqua session"
 )
 
 check(

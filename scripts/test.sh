@@ -110,7 +110,7 @@ test "$(plutil -extract CFBundleIdentifier raw -o - "$INFO_PLIST")" = \
 test "$(plutil -extract CFBundleShortVersionString raw -o - "$INFO_PLIST")" = "0.1.0"
 test "$(plutil -extract CFBundleVersion raw -o - "$INFO_PLIST")" = "1"
 test "$(plutil -extract SUFeedURL raw -o - "$INFO_PLIST")" = \
-  "https://raw.githubusercontent.com/jinsihou19/codex-wand/main/appcast.xml"
+  "https://github.com/jinsihou19/codex-wand/releases/latest/download/appcast.xml"
 test "$(plutil -extract SUPublicEDKey raw -o - "$INFO_PLIST")" = \
   "vRQ2t4CnWnEM19EJfLsWpD3IMfpsZr3WlvQ3eAydceg="
 test "$(plutil -extract SUEnableAutomaticChecks raw -o - "$INFO_PLIST")" = "true"

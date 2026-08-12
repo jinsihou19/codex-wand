@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "CodexWand",
-    platforms: [.macOS(.v11)],
+    platforms: [.macOS(.v12)],
     products: [
         .executable(
             name: "XiaomiRemoteBridgeMac",

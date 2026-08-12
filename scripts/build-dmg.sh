@@ -10,7 +10,7 @@ VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$PLIST")"
 BUILD="$(plutil -extract CFBundleVersion raw -o - "$PLIST")"
 SOURCE_ROOT="codex-wand-$VERSION-source"
 SOURCE_ARCHIVE="$DISPLAY_NAME-$VERSION-对应源码.zip"
-EXPECTED_RELEASE_TEAM_ID="T486HD59BP"
+EXPECTED_RELEASE_TEAM_ID="${APPLE_TEAM_ID:-T486HD59BP}"
 RELEASE_SIGN=0
 USE_EXISTING_APP=0
 

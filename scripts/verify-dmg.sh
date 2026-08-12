@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="${0:A:h:h}"
 OUTPUT_DIR="$ROOT/dist"
 DISPLAY_NAME="Codex 魔杖"
-EXPECTED_RELEASE_TEAM_ID="T486HD59BP"
+EXPECTED_RELEASE_TEAM_ID="${APPLE_TEAM_ID:-T486HD59BP}"
 VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$ROOT/Resources/Info.plist")"
 BUILD="$(plutil -extract CFBundleVersion raw -o - "$ROOT/Resources/Info.plist")"
 REQUIRE_DEVELOPER_ID=0
