@@ -20,6 +20,15 @@ enum VoiceMappingRuntimeState: Equatable {
     case unsupported
 }
 
+struct RemoteActionFeedback: Equatable {
+    let source: String
+    let actionName: String
+    let shortcutName: String
+    let focusStatus: String
+    let result: String
+    let succeeded: Bool
+}
+
 final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     let settings = AppSettings()
     let launchAtLoginManager = LaunchAtLoginManager.shared
@@ -56,6 +65,9 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     @Published private(set) var bridgeEnabled = true
     @Published private(set) var bridgeRuntimeStatus = "桥接已启用"
     @Published private(set) var detectedXiaomiModelNumber: String?
+    @Published private(set) var codexCommandDiagnostic = CodexCommandDiagnostic.notCodexAction
+    @Published private(set) var latestActionFeedback: RemoteActionFeedback?
+    @Published private(set) var configurationStatus = "可导入或导出按键与 Codex 配置"
 
     var djiMic2Status: String {
         audioInputDevices.contains { ExternalMicrophoneProfile.isDJIMic2(displayName: $0.name) }
@@ -102,6 +114,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     /// True when the last disable could not restore the F5→Fn system mapping, so
     /// the bridge stays in a failed-disabled state with a visible warning.
     private var mappingRestoreFailed = false
+    private var codexDiagnosticGeneration: UInt64 = 0
     private lazy var bluetoothBridge = XiaomiBluetoothBridge(settings: settings, delegate: self)
     private lazy var hidMonitor: HIDRemoteMonitor = {
         let monitor = HIDRemoteMonitor(settings: settings)
@@ -130,6 +143,13 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         // choice tracks real reader health at runtime, not the mapping checkbox.
         monitor.onReaderHealthChange = { [weak self] in
             self?.updateRemoteVoiceKeyObservation()
+        }
+        monitor.onActionFeedback = { [weak self] button, binding, feedback in
+            self?.recordActionFeedback(
+                source: button.displayName,
+                binding: binding,
+                feedback: feedback
+            )
         }
         monitor.canAdoptDevice = { [weak self] in
             self?.prepareVoiceMappingForHIDAdoption() ?? false
@@ -1048,6 +1068,283 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         _ = reconcileVoiceFunctionMapping(reason: "bindings_reset")
         applyHIDSettings()
         return true
+    }
+
+    @discardableResult
+    func setButtonBinding(_ binding: ButtonBinding, for button: RemoteButton) -> Bool {
+        if case let .hostCommand(.codex(command)) = binding {
+            settings.recordRecent(command)
+            refreshCodexDiagnostic(command: command, installIfNeeded: true)
+        }
+        if button == .microphone {
+            return setVoiceKeyBinding(binding)
+        }
+        settings.setBinding(binding, for: button)
+        if case .hostCommand = binding {
+        } else {
+            codexCommandDiagnostic = .notCodexAction
+        }
+        return true
+    }
+
+    func refreshCodexDiagnostic(for button: RemoteButton) {
+        guard case let .hostCommand(.codex(command)) = settings.binding(for: button) else {
+            codexDiagnosticGeneration &+= 1
+            codexCommandDiagnostic = .notCodexAction
+            return
+        }
+        refreshCodexDiagnostic(command: command, installIfNeeded: false)
+    }
+
+    func testButtonBinding(for button: RemoteButton) {
+        let binding = settings.binding(for: button)
+        if case let .hostCommand(.codex(command)) = binding {
+            settings.recordRecent(command)
+            let readiness = CodexKeybindingStore.assess(
+                command,
+                installIfNeeded: true,
+                codexLaunchDate: CodexInstallation.current()?.launchDate
+            )
+            refreshCodexDiagnostic(command: command, installIfNeeded: false)
+            guard case .effective = readiness else {
+                let diagnostic = CodexCommandDiagnostic.resolved(
+                    command: command,
+                    readiness: readiness,
+                    installation: CodexInstallation.current(),
+                    commandExists: nil
+                )
+                recordActionFeedback(
+                    source: "测试 \(button.displayName)",
+                    binding: binding,
+                    feedback: ActionExecutionFeedback(
+                        actionName: binding.displayName,
+                        shortcutName: readiness.chord?.displayName,
+                        focusStatus: "未聚焦",
+                        result: diagnostic.detail,
+                        succeeded: false
+                    )
+                )
+                return
+            }
+        }
+        _ = KeyboardInjector.send(binding) { [weak self] feedback in
+            self?.recordActionFeedback(
+                source: "测试 \(button.displayName)",
+                binding: binding,
+                feedback: feedback
+            )
+        }
+    }
+
+    func openCodexKeyboardShortcutSettings() {
+        let command = CodexCommand.keyboardShortcuts
+        let readiness = CodexKeybindingStore.assess(
+            command,
+            installIfNeeded: true,
+            codexLaunchDate: CodexInstallation.current()?.launchDate
+        )
+        refreshCodexDiagnostic(command: command, installIfNeeded: false)
+        guard case .effective = readiness else {
+            let diagnostic = CodexCommandDiagnostic.resolved(
+                command: command,
+                readiness: readiness,
+                installation: CodexInstallation.current(),
+                commandExists: nil
+            )
+            latestActionFeedback = RemoteActionFeedback(
+                source: "快捷键设置",
+                actionName: command.displayName,
+                shortcutName: readiness.chord?.displayName ?? "—",
+                focusStatus: "未聚焦",
+                result: diagnostic.detail,
+                succeeded: false
+            )
+            return
+        }
+        let binding = ButtonBinding.hostCommand(.codex(command))
+        _ = KeyboardInjector.send(binding) { [weak self] feedback in
+            self?.recordActionFeedback(
+                source: "快捷键设置",
+                binding: binding,
+                feedback: feedback
+            )
+        }
+    }
+
+    func restartCodexAndVerify(for button: RemoteButton) {
+        guard let installation = CodexInstallation.current() else {
+            codexCommandDiagnostic = CodexCommandDiagnostic(
+                state: .unavailable,
+                command: nil,
+                shortcut: nil,
+                detail: "未安装 Codex"
+            )
+            return
+        }
+        let runningApplications = NSRunningApplication.runningApplications(
+            withBundleIdentifier: PresetApplication.codex.bundleIdentifier
+        )
+        guard runningApplications.allSatisfy({ $0.terminate() }) else {
+            latestActionFeedback = RemoteActionFeedback(
+                source: "重启验证",
+                actionName: settings.binding(for: button).displayName,
+                shortcutName: "—",
+                focusStatus: "Codex 仍在运行",
+                result: "Codex 拒绝退出，请手动重启",
+                succeeded: false
+            )
+            return
+        }
+        codexCommandDiagnostic = CodexCommandDiagnostic(
+            state: .checking,
+            command: nil,
+            shortcut: nil,
+            detail: "正在重启 Codex"
+        )
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            NSWorkspace.shared.openApplication(
+                at: installation.applicationURL,
+                configuration: configuration
+            ) { _, error in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                    guard let self else { return }
+                    self.latestActionFeedback = RemoteActionFeedback(
+                        source: "重启验证",
+                        actionName: self.settings.binding(for: button).displayName,
+                        shortcutName: "—",
+                        focusStatus: error == nil ? "已聚焦 Codex" : "未聚焦",
+                        result: error?.localizedDescription ?? "Codex 已重启，正在重新检查",
+                        succeeded: error == nil
+                    )
+                    self.refreshCodexDiagnostic(for: button)
+                }
+            }
+        }
+    }
+
+    func exportConfigurationData() throws -> Data {
+        try BridgeConfigurationStore.exportData(settings: settings)
+    }
+
+    @discardableResult
+    func exportConfiguration(to url: URL) -> Bool {
+        do {
+            try exportConfigurationData().write(to: url, options: .atomic)
+            configurationStatus = "配置已导出：\(url.lastPathComponent)"
+            AppLogger.shared.write("CONFIG exported file=\(url.lastPathComponent)")
+            return true
+        } catch {
+            configurationStatus = "导出失败：\(error.localizedDescription)"
+            AppLogger.shared.write("CONFIG export_failed error=\(error.localizedDescription)")
+            return false
+        }
+    }
+
+    @discardableResult
+    func importConfiguration(from url: URL) -> Bool {
+        do {
+            return importConfigurationData(try Data(contentsOf: url))
+        } catch {
+            configurationStatus = "导入失败：\(error.localizedDescription)"
+            AppLogger.shared.write("CONFIG import_read_failed error=\(error.localizedDescription)")
+            return false
+        }
+    }
+
+    @discardableResult
+    func importConfigurationData(_ data: Data) -> Bool {
+        do {
+            let document = try BridgeConfigurationStore.decode(data)
+            let importedVoiceBinding = document.buttonBindings[RemoteButton.microphone.rawValue]
+                ?? AppSettings.defaultBindings[.microphone]
+                ?? .hardwareFn
+            guard VoiceBindingChangeGate.canChange(
+                isStreaming: isStreaming,
+                physicalKeyDown: remoteVoiceKeyIsDown
+            ) else {
+                configurationStatus = "语音进行中或语音键仍按住，无法导入"
+                return false
+            }
+            try CodexKeybindingStore.replaceKnownEntries(document.codexKeybindings)
+            hidMonitor.stop()
+            settings.applyImportedConfiguration(
+                buttonBindings: document.buttonBindings,
+                favorites: document.favoriteCodexCommands.compactMap(CodexCommand.init(rawValue:)),
+                recents: document.recentCodexCommands.compactMap(CodexCommand.init(rawValue:))
+            )
+            if settings.binding(for: .microphone) != importedVoiceBinding {
+                settings.setBinding(importedVoiceBinding, for: .microphone)
+            }
+            _ = reconcileVoiceFunctionMapping(reason: "configuration_imported")
+            applyHIDSettings()
+            configurationStatus = "配置已导入；新增 Codex 快捷键需重启 Codex"
+            AppLogger.shared.write("CONFIG imported schema=\(document.schemaVersion)")
+            return true
+        } catch {
+            configurationStatus = "导入失败：\((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)"
+            AppLogger.shared.write("CONFIG import_failed error=\(error.localizedDescription)")
+            return false
+        }
+    }
+
+    private func refreshCodexDiagnostic(
+        command: CodexCommand,
+        installIfNeeded: Bool
+    ) {
+        codexDiagnosticGeneration &+= 1
+        let generation = codexDiagnosticGeneration
+        let installation = CodexInstallation.current()
+        let readiness = CodexKeybindingStore.assess(
+            command,
+            installIfNeeded: installIfNeeded,
+            codexLaunchDate: installation?.launchDate
+        )
+        codexCommandDiagnostic = .checking(command)
+        guard let installation else {
+            codexCommandDiagnostic = .resolved(
+                command: command,
+                readiness: readiness,
+                installation: nil,
+                commandExists: nil
+            )
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let exists = CodexCommandCatalog.contains(command, in: installation.commandCatalogURL)
+            DispatchQueue.main.async {
+                guard let self, self.codexDiagnosticGeneration == generation else { return }
+                self.codexCommandDiagnostic = .resolved(
+                    command: command,
+                    readiness: readiness,
+                    installation: installation,
+                    commandExists: exists
+                )
+            }
+        }
+    }
+
+    private func recordActionFeedback(
+        source: String,
+        binding: ButtonBinding,
+        feedback: ActionExecutionFeedback
+    ) {
+        let publish = { [weak self] in
+            guard let self else { return }
+            if case let .hostCommand(.codex(command)) = binding {
+                self.settings.recordRecent(command)
+            }
+            self.latestActionFeedback = RemoteActionFeedback(
+                source: source,
+                actionName: feedback.actionName,
+                shortcutName: feedback.shortcutName ?? "—",
+                focusStatus: feedback.focusStatus,
+                result: feedback.result,
+                succeeded: feedback.succeeded
+            )
+        }
+        if Thread.isMainThread { publish() } else { DispatchQueue.main.async(execute: publish) }
     }
 
     private func updateVoiceFunctionKeyState(streaming: Bool) {

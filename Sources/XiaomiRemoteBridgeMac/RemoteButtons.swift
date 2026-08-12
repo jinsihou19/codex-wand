@@ -561,6 +561,24 @@ enum CodexCommand: String, CaseIterable, Codable, Equatable, Hashable, Identifia
         keyboardFallback != nil || managedKeyboardFallback != nil
     }
 
+    /// Testing these commands can submit work, mutate repository/task state, or
+    /// execute a user-defined environment action. Keep the normal remote path
+    /// unchanged, but require an explicit confirmation from the Settings tester.
+    var requiresExecutionConfirmation: Bool {
+        switch self {
+        case .approve, .decline, .submit, .archiveTask,
+             .gitCommit, .gitCreateDraftPullRequest, .gitCreateBranch,
+             .gitMergePullRequest, .gitCreatePullRequest, .gitOpenPullRequest,
+             .clearAllUnreads, .forceReloadSkills, .logOut,
+             .environmentAction, .environmentAction2, .environmentAction3,
+             .environmentAction4, .environmentAction5, .environmentAction6,
+             .environmentAction7, .environmentAction8, .environmentAction9:
+            return true
+        default:
+            return false
+        }
+    }
+
     static let actionMenuSections: [(title: String, commands: [CodexCommand])] = [
         ("审批与任务", [
             .approve, .decline, .newTask, .archiveTask, .toggleTaskPin,
@@ -846,6 +864,7 @@ extension HostCommand {
         case let .codex(command): return command.isSystemGlobalShortcut
         }
     }
+
 }
 
 enum ButtonBinding: Codable, Equatable {
@@ -916,6 +935,17 @@ enum ButtonBinding: Codable, Equatable {
         case .shortcut: return true
         case .hostCommand: return false
         case .hardwareFn: return false
+        }
+    }
+
+    var requiresTestConfirmation: Bool {
+        switch self {
+        case .shortcut:
+            return true
+        case let .hostCommand(.codex(command)):
+            return command.requiresExecutionConfirmation
+        case .preset, .application, .hardwareFn:
+            return false
         }
     }
 }

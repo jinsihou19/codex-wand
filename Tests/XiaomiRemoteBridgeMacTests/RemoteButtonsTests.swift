@@ -375,12 +375,12 @@ struct RemoteButtonsTests {
         #expect(posted?.1 == command.keyboardFallback)
     }
 
-    @Test func codexCommandFailsClosedWhenNoShortcutCanBeResolved() {
+    @Test func missingCodexShortcutSkipsActionWithoutStoppingHIDMonitor() {
         var requestedApplicationURL = false
         var openedApplication = false
         var postedKey = false
 
-        #expect(!KeyboardInjector.send(
+        #expect(KeyboardInjector.send(
             .codex(.forkThread),
             applicationURL: { _ in
                 requestedApplicationURL = true

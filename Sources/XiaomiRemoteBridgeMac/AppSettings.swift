@@ -87,6 +87,8 @@ final class AppSettings: ObservableObject {
         static let localMicInputUID = "localMicInputUID"
         static let doubleClickToggleEnabled = "doubleClickToggleEnabled"
         static let launchAtLoginEnabled = "launchAtLoginEnabled"
+        static let favoriteCodexCommands = "favoriteCodexCommands"
+        static let recentCodexCommands = "recentCodexCommands"
     }
 
     private let defaults: UserDefaults
@@ -143,6 +145,21 @@ final class AppSettings: ObservableObject {
         didSet { saveBindings() }
     }
 
+    @Published private(set) var favoriteCodexCommands: Set<CodexCommand> {
+        didSet {
+            defaults.set(
+                favoriteCodexCommands.map(\.rawValue).sorted(),
+                forKey: Keys.favoriteCodexCommands
+            )
+        }
+    }
+
+    @Published private(set) var recentCodexCommands: [CodexCommand] {
+        didSet {
+            defaults.set(recentCodexCommands.map(\.rawValue), forKey: Keys.recentCodexCommands)
+        }
+    }
+
     var peripheralIdentifier: UUID? {
         get {
             guard let raw = defaults.string(forKey: Keys.peripheralIdentifier) else { return nil }
@@ -180,6 +197,12 @@ final class AppSettings: ObservableObject {
         launchAtLoginEnabled = defaults.object(forKey: Keys.launchAtLoginEnabled) == nil
             ? true
             : defaults.bool(forKey: Keys.launchAtLoginEnabled)
+        favoriteCodexCommands = Set(
+            (defaults.stringArray(forKey: Keys.favoriteCodexCommands) ?? [])
+                .compactMap(CodexCommand.init(rawValue:))
+        )
+        recentCodexCommands = (defaults.stringArray(forKey: Keys.recentCodexCommands) ?? [])
+            .compactMap(CodexCommand.init(rawValue:))
         if let data = defaults.data(forKey: Keys.buttonBindingsV2),
            let decoded = try? JSONDecoder().decode([String: ButtonBinding].self, from: data) {
             buttonBindings = Self.defaultBindings.merging(
@@ -220,6 +243,37 @@ final class AppSettings: ObservableObject {
         buttonBindings = Self.defaultBindings
     }
 
+    func toggleFavorite(_ command: CodexCommand) {
+        if favoriteCodexCommands.contains(command) {
+            favoriteCodexCommands.remove(command)
+        } else {
+            favoriteCodexCommands.insert(command)
+        }
+    }
+
+    func recordRecent(_ command: CodexCommand) {
+        recentCodexCommands.removeAll { $0 == command }
+        recentCodexCommands.insert(command, at: 0)
+        recentCodexCommands = Array(recentCodexCommands.prefix(12))
+    }
+
+    var exportedButtonBindings: [String: ButtonBinding] {
+        Dictionary(uniqueKeysWithValues: buttonBindings.map { ($0.key.rawValue, $0.value) })
+    }
+
+    func applyImportedConfiguration(
+        buttonBindings rawBindings: [String: ButtonBinding],
+        favorites: [CodexCommand],
+        recents: [CodexCommand]
+    ) {
+        let imported = Dictionary(uniqueKeysWithValues: rawBindings.compactMap { key, value in
+            RemoteButton(rawValue: key).map { ($0, value) }
+        })
+        buttonBindings = Self.defaultBindings.merging(imported) { _, saved in saved }
+        favoriteCodexCommands = Set(favorites)
+        recentCodexCommands = Array(recents.uniqued().prefix(12))
+    }
+
     private func saveBindings() {
         let raw = Dictionary(uniqueKeysWithValues: buttonBindings.map { ($0.key.rawValue, $0.value) })
         if let data = try? JSONEncoder().encode(raw) {
@@ -242,4 +296,11 @@ final class AppSettings: ObservableObject {
         .menu: .preset(.contextMenu),
         .tv: .preset(.appSwitcher),
     ]
+}
+
+private extension Array where Element: Hashable {
+    func uniqued() -> [Element] {
+        var seen = Set<Element>()
+        return filter { seen.insert($0).inserted }
+    }
 }

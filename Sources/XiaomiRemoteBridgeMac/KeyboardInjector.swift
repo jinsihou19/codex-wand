@@ -3,6 +3,14 @@ import ApplicationServices
 import CoreGraphics
 import Foundation
 
+struct ActionExecutionFeedback: Equatable {
+    let actionName: String
+    let shortcutName: String?
+    let focusStatus: String
+    let result: String
+    let succeeded: Bool
+}
+
 enum KeyboardInjector {
     typealias ApplicationOpener = (
         URL,
@@ -14,6 +22,7 @@ enum KeyboardInjector {
     typealias GlobalKeyPoster = (KeyChord) -> Bool
     typealias HostCommandShortcutResolver = (HostCommand) -> KeyChord?
     typealias ActionScheduler = (@escaping () -> Void) -> Void
+    typealias ActionReporter = (ActionExecutionFeedback) -> Void
 
     struct AccessibilityTextCandidate: Equatable {
         let role: String
@@ -88,9 +97,19 @@ enum KeyboardInjector {
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)
         },
         applicationOpener: ApplicationOpener = openApplication,
-        applicationFocuser: @escaping ApplicationFocuser = focusApplication
+        applicationFocuser: @escaping ApplicationFocuser = focusApplication,
+        reporter: ActionReporter? = nil
     ) -> Bool {
-        guard action != .disabled else { return true }
+        guard action != .disabled else {
+            reporter?(ActionExecutionFeedback(
+                actionName: action.displayName,
+                shortcutName: nil,
+                focusStatus: "未改变",
+                result: "动作已禁用",
+                succeeded: true
+            ))
+            return true
+        }
         if let application = action.presetApplication {
             let focusRequestID = focusRequests.begin()
             open(
@@ -98,11 +117,22 @@ enum KeyboardInjector {
                 focusRequestID: focusRequestID,
                 applicationURL: applicationURL,
                 applicationOpener: applicationOpener,
-                applicationFocuser: applicationFocuser
+                applicationFocuser: applicationFocuser,
+                actionName: action.displayName,
+                reporter: reporter
             )
             return true
         }
-        guard isAccessibilityTrusted else { return false }
+        guard isAccessibilityTrusted else {
+            reporter?(ActionExecutionFeedback(
+                actionName: action.displayName,
+                shortcutName: shortcutName(for: action),
+                focusStatus: "当前应用",
+                result: "缺少辅助功能权限",
+                succeeded: false
+            ))
+            return false
+        }
 
         switch action {
         case .disabled:
@@ -128,7 +158,15 @@ enum KeyboardInjector {
         case .appSwitcher:
             postKey(code: 48, flags: .maskCommand)
         case .mouseRightClick:
-            return postRightClick()
+            let posted = postRightClick()
+            reporter?(ActionExecutionFeedback(
+                actionName: action.displayName,
+                shortcutName: nil,
+                focusStatus: "当前应用",
+                result: posted ? "已发送" : "事件创建失败",
+                succeeded: posted
+            ))
+            return posted
         case .volumeUp:
             postSystemKey(type: 0)
         case .volumeDown:
@@ -141,6 +179,13 @@ enum KeyboardInjector {
              .openSlack, .openWeCom, .openNeteaseMusic, .openChrome, .openSafari, .openZed:
             break
         }
+        reporter?(ActionExecutionFeedback(
+            actionName: action.displayName,
+            shortcutName: shortcutName(for: action),
+            focusStatus: "当前应用",
+            result: "已发送",
+            succeeded: true
+        ))
         return true
     }
 
@@ -149,10 +194,19 @@ enum KeyboardInjector {
         focusRequestID: UInt64,
         applicationURL: (String) -> URL?,
         applicationOpener: ApplicationOpener,
-        applicationFocuser: @escaping ApplicationFocuser
+        applicationFocuser: @escaping ApplicationFocuser,
+        actionName: String,
+        reporter: ActionReporter?
     ) {
         guard let url = applicationURL(application.bundleIdentifier) else {
             AppLogger.shared.write("APP ACTION unavailable bundle=\(application.bundleIdentifier)")
+            reporter?(ActionExecutionFeedback(
+                actionName: actionName,
+                shortcutName: nil,
+                focusStatus: "未聚焦",
+                result: "应用未安装",
+                succeeded: false
+            ))
             return
         }
 
@@ -161,11 +215,25 @@ enum KeyboardInjector {
                 AppLogger.shared.write(
                     "APP ACTION failed bundle=\(application.bundleIdentifier) error=\(error.localizedDescription)"
                 )
+                reporter?(ActionExecutionFeedback(
+                    actionName: actionName,
+                    shortcutName: nil,
+                    focusStatus: "未聚焦",
+                    result: error.localizedDescription,
+                    succeeded: false
+                ))
             } else {
                 AppLogger.shared.write("APP ACTION opened bundle=\(application.bundleIdentifier)")
                 if application.focusStrategy != nil, let processIdentifier {
                     applicationFocuser(url, application, processIdentifier, focusRequestID)
                 }
+                reporter?(ActionExecutionFeedback(
+                    actionName: actionName,
+                    shortcutName: nil,
+                    focusStatus: processIdentifier == nil ? "已打开" : "已聚焦",
+                    result: "应用已打开",
+                    succeeded: true
+                ))
             }
         }
     }
@@ -184,15 +252,32 @@ enum KeyboardInjector {
     }
 
     @discardableResult
-    static func send(_ binding: ButtonBinding) -> Bool {
+    static func send(_ binding: ButtonBinding, reporter: ActionReporter? = nil) -> Bool {
         switch binding {
-        case let .preset(action): return send(action)
+        case let .preset(action): return send(action, reporter: reporter)
         case let .application(application):
-            open(application)
+            open(application, reporter: reporter)
             return true
-        case let .shortcut(chord): return send(chord, edge: nil)
-        case let .hostCommand(command): return send(command)
-        case .hardwareFn: return true
+        case let .shortcut(chord):
+            let posted = send(chord, edge: nil)
+            reporter?(ActionExecutionFeedback(
+                actionName: chord.displayName,
+                shortcutName: chord.displayName,
+                focusStatus: "当前应用",
+                result: posted ? "已发送" : "缺少辅助功能权限",
+                succeeded: posted
+            ))
+            return posted
+        case let .hostCommand(command): return send(command, reporter: reporter)
+        case .hardwareFn:
+            reporter?(ActionExecutionFeedback(
+                actionName: binding.displayName,
+                shortcutName: nil,
+                focusStatus: "未改变",
+                result: "硬件 Fn 需要使用实体语音键验证",
+                succeeded: false
+            ))
+            return true
         }
     }
 
@@ -207,20 +292,44 @@ enum KeyboardInjector {
         targetKeyPoster: @escaping TargetKeyPoster = postKey,
         globalKeyPoster: @escaping GlobalKeyPoster = { send($0, edge: nil) },
         shortcutResolver: HostCommandShortcutResolver = resolveShortcut,
-        managedShortcutScheduler: @escaping ActionScheduler = scheduleManagedShortcut
+        managedShortcutScheduler: @escaping ActionScheduler = scheduleManagedShortcut,
+        reporter: ActionReporter? = nil
     ) -> Bool {
         guard let fallback = shortcutResolver(command) else {
             AppLogger.shared.write(
                 "HOST COMMAND unavailable id=\(command.identifier) reason=missing_shortcut"
             )
+            reporter?(ActionExecutionFeedback(
+                actionName: command.displayName,
+                shortcutName: nil,
+                focusStatus: "未聚焦",
+                result: "快捷键未配置或存在冲突",
+                succeeded: false
+            ))
+            return true
+        }
+        guard accessibilityTrusted() else {
+            reporter?(ActionExecutionFeedback(
+                actionName: command.displayName,
+                shortcutName: fallback.displayName,
+                focusStatus: "未聚焦",
+                result: "缺少辅助功能权限",
+                succeeded: false
+            ))
             return false
         }
-        guard accessibilityTrusted() else { return false }
         let application = command.targetApplication
         guard let url = applicationURL(application.bundleIdentifier) else {
             AppLogger.shared.write(
                 "HOST COMMAND unavailable id=\(command.identifier) bundle=\(application.bundleIdentifier)"
             )
+            reporter?(ActionExecutionFeedback(
+                actionName: command.displayName,
+                shortcutName: fallback.displayName,
+                focusStatus: "未聚焦",
+                result: "Codex 未安装",
+                succeeded: false
+            ))
             return true
         }
         applicationOpener(url, application) { processIdentifier, error in
@@ -228,12 +337,26 @@ enum KeyboardInjector {
                 AppLogger.shared.write(
                     "HOST COMMAND failed id=\(command.identifier) error=\(error.localizedDescription)"
                 )
+                reporter?(ActionExecutionFeedback(
+                    actionName: command.displayName,
+                    shortcutName: fallback.displayName,
+                    focusStatus: "未聚焦",
+                    result: error.localizedDescription,
+                    succeeded: false
+                ))
                 return
             }
             guard let processIdentifier else {
                 AppLogger.shared.write(
                     "HOST COMMAND failed id=\(command.identifier) reason=missing_process"
                 )
+                reporter?(ActionExecutionFeedback(
+                    actionName: command.displayName,
+                    shortcutName: fallback.displayName,
+                    focusStatus: "已打开，未取得进程",
+                    result: "无法投递快捷键",
+                    succeeded: false
+                ))
                 return
             }
             let postShortcut = {
@@ -244,11 +367,25 @@ enum KeyboardInjector {
                     AppLogger.shared.write(
                         "HOST COMMAND failed id=\(command.identifier) reason=event_creation"
                     )
+                    reporter?(ActionExecutionFeedback(
+                        actionName: command.displayName,
+                        shortcutName: fallback.displayName,
+                        focusStatus: "已聚焦 Codex",
+                        result: "事件创建失败",
+                        succeeded: false
+                    ))
                     return
                 }
                 AppLogger.shared.write(
                     "HOST COMMAND id=\(command.identifier) fallback=\(fallback.displayName)"
                 )
+                reporter?(ActionExecutionFeedback(
+                    actionName: command.displayName,
+                    shortcutName: fallback.displayName,
+                    focusStatus: "已聚焦 Codex",
+                    result: "快捷键已发送",
+                    succeeded: true
+                ))
             }
             if command.usesManagedKeyboardFallback {
                 managedShortcutScheduler(postShortcut)
@@ -270,9 +407,16 @@ enum KeyboardInjector {
         focusQueue.asyncAfter(deadline: .now() + .milliseconds(500), execute: action)
     }
 
-    private static func open(_ application: CustomApplication) {
+    private static func open(_ application: CustomApplication, reporter: ActionReporter? = nil) {
         guard let url = application.resolvedURL else {
             AppLogger.shared.write("APP ACTION unavailable path=\(application.path)")
+            reporter?(ActionExecutionFeedback(
+                actionName: application.displayName,
+                shortcutName: nil,
+                focusStatus: "未聚焦",
+                result: "应用不存在",
+                succeeded: false
+            ))
             return
         }
 
@@ -284,9 +428,43 @@ enum KeyboardInjector {
                 AppLogger.shared.write(
                     "APP ACTION failed path=\(application.path) error=\(error.localizedDescription)"
                 )
+                reporter?(ActionExecutionFeedback(
+                    actionName: application.displayName,
+                    shortcutName: nil,
+                    focusStatus: "未聚焦",
+                    result: error.localizedDescription,
+                    succeeded: false
+                ))
             } else {
                 AppLogger.shared.write("APP ACTION opened path=\(application.path)")
+                reporter?(ActionExecutionFeedback(
+                    actionName: application.displayName,
+                    shortcutName: nil,
+                    focusStatus: "已聚焦",
+                    result: "应用已打开",
+                    succeeded: true
+                ))
             }
+        }
+    }
+
+    private static func shortcutName(for action: ButtonAction) -> String? {
+        switch action {
+        case .escape: return "Escape"
+        case .returnKey: return "Return"
+        case .arrowUp: return "↑"
+        case .arrowDown: return "↓"
+        case .arrowLeft: return "←"
+        case .arrowRight: return "→"
+        case .deleteBackward: return "Delete"
+        case .showDesktop: return "Fn-F11"
+        case .contextMenu: return "Shift-F10"
+        case .appSwitcher: return "Command-Tab"
+        case .disabled, .mouseRightClick, .volumeUp, .volumeDown, .volumeMute,
+             .playPause, .openRemoteMic, .openCodex, .openClaude, .openCmux,
+             .openWeChat, .openCursor, .openXcode, .openSlack, .openWeCom,
+             .openNeteaseMusic, .openChrome, .openSafari, .openZed:
+            return nil
         }
     }
 

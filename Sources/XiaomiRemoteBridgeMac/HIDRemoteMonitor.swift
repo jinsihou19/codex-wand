@@ -99,6 +99,10 @@ final class HIDRemoteMonitor {
     /// reader (HID monitor vs. standalone fallback) by real health instead of the
     /// `customMappingEnabled` checkbox.
     var onReaderHealthChange: (() -> Void)?
+    /// Reports the actual action delivery outcome for the latest physical button
+    /// press. Repeat ticks stay silent so diagnostics show user gestures, not timer
+    /// noise.
+    var onActionFeedback: ((RemoteButton, ButtonBinding, ActionExecutionFeedback) -> Void)?
     /// Final live-system mapping audit immediately before adopting a matching
     /// device. This closes the race where the IOHID service appears after the
     /// settings/model callback that initially prepared a custom voice binding.
@@ -413,11 +417,31 @@ final class HIDRemoteMonitor {
                 eventSuppressor.arm(button: button, edge: .down)
             }
             let delivered: Bool
+            let reporter: KeyboardInjector.ActionReporter = { [weak self] feedback in
+                self?.onActionFeedback?(button, binding, feedback)
+            }
             if button == .microphone, case let .shortcut(chord) = binding {
                 delivered = KeyboardInjector.send(chord, edge: .down)
-                if delivered { heldVoiceChord.press(chord) }
+                if delivered {
+                    heldVoiceChord.press(chord)
+                    reporter(ActionExecutionFeedback(
+                        actionName: binding.displayName,
+                        shortcutName: chord.displayName,
+                        focusStatus: "当前应用",
+                        result: "按键已按下",
+                        succeeded: true
+                    ))
+                } else {
+                    reporter(ActionExecutionFeedback(
+                        actionName: binding.displayName,
+                        shortcutName: chord.displayName,
+                        focusStatus: "当前应用",
+                        result: "缺少辅助功能权限或快捷键无效",
+                        succeeded: false
+                    ))
+                }
             } else {
-                delivered = KeyboardInjector.send(binding)
+                delivered = KeyboardInjector.send(binding, reporter: reporter)
             }
             if !delivered {
                 stop()
