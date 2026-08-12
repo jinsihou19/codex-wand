@@ -765,14 +765,6 @@ check(
     "unknown or missing Xiaomi model numbers fail closed instead of reusing a persisted variant"
 )
 check(
-    MicrophoneAuthorization.denied.statusText(featureEnabled: false)
-        == "未启用（无需麦克风权限）" &&
-        MicrophoneAuthorization.denied.statusText(featureEnabled: true)
-            == "已拒绝（请在系统设置中开启）" &&
-        MicrophoneAuthorization.authorized.statusText(featureEnabled: true) == "已授权",
-    "Mac Fn microphone permission text distinguishes disabled feature from TCC denial"
-)
-check(
     MicrophonePermissionNextStep.resolve(for: .notDetermined) == .requestAccess &&
         MicrophonePermissionNextStep.resolve(for: .authorized) == .openSystemSettings &&
         MicrophonePermissionNextStep.resolve(for: .denied) == .openSystemSettings &&

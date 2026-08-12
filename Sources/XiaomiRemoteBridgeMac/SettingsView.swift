@@ -696,26 +696,6 @@ struct SettingsView: View {
                             tint: KeyboardInjector.isAccessibilityTrusted ? .green : .orange,
                             actionTitle: KeyboardInjector.isAccessibilityTrusted ? "查看" : "去授权"
                         ) { model.requestAccessibilityPermission() }
-                        permissionStatusRow(
-                            title: "麦克风（Mac Fn）",
-                            detail: "仅在开启 Mac Fn 兼容并按住物理 Fn 时采集",
-                            status: model.microphonePermission.statusText(
-                                featureEnabled: settings.localFnMicEnabled
-                            ),
-                            systemImage: "mic",
-                            tint: settings.localFnMicEnabled && model.microphonePermission == .authorized
-                                ? .green
-                                : .secondary,
-                            actionTitle: !settings.localFnMicEnabled
-                                ? "启用"
-                                : (model.microphonePermission == .authorized ? "查看" : "请求权限")
-                        ) {
-                            if settings.localFnMicEnabled {
-                                model.requestMicrophonePermission()
-                            } else {
-                                model.setLocalFnMicEnabled(true)
-                            }
-                        }
                     }
                 } else {
                     settingsCard("DJI Mic 2 权限", systemImage: "mic") {
