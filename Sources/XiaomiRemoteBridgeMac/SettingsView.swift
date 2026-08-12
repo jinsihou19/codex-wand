@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Loads each bundled remote photo once for the process lifetime. SwiftUI may
 /// evaluate a view body many times during AppKit layout; doing synchronous
@@ -55,6 +56,7 @@ struct SettingsView: View {
     @ObservedObject var updateController: AppUpdateController
     @State private var selectedRemoteButton: RemoteButton = .ok
     @State private var recordingRemoteButton: RemoteButton?
+    @State private var codexActionPickerButton: RemoteButton?
     @State private var bridgeHelpPresented = false
     @State private var audioDiagnosticsExpanded = false
     @State private var localFnHelpExpanded = false
@@ -486,12 +488,17 @@ struct SettingsView: View {
                                 .foregroundColor(.secondary)
                         }
                         Spacer()
+                        Button("导入") { importConfiguration() }
+                        Button("导出") { exportConfiguration() }
                         Button("恢复默认") {
                             if model.resetButtonBindings() {
                                 selectedRemoteButton = .ok
+                                model.refreshCodexDiagnostic(for: .ok)
                             }
                         }
                     }
+
+                    selectedActionDiagnostics
 
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -504,6 +511,7 @@ struct SettingsView: View {
                             .padding(.trailing, 4)
                         }
                         .onChange(of: selectedRemoteButton) { button in
+                            model.refreshCodexDiagnostic(for: button)
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 proxy.scrollTo(button.id, anchor: .center)
                             }
@@ -513,6 +521,7 @@ struct SettingsView: View {
             }
         }
         .padding(4)
+        .onAppear { model.refreshCodexDiagnostic(for: selectedRemoteButton) }
         .sheet(item: $recordingRemoteButton) { button in
             ShortcutRecorderView(
                 button: button,
@@ -527,6 +536,123 @@ struct SettingsView: View {
                 }
             )
         }
+        .sheet(item: $codexActionPickerButton) { button in
+            CodexActionPickerView(
+                button: button,
+                settings: settings,
+                onSelect: { command in
+                    setBinding(.hostCommand(.codex(command)), for: button)
+                    codexActionPickerButton = nil
+                },
+                onCancel: { codexActionPickerButton = nil }
+            )
+        }
+    }
+
+    private var selectedActionDiagnostics: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(codexDiagnosticTint)
+                        .frame(width: 8, height: 8)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(codexDiagnosticTitle)
+                            .font(.subheadline.weight(.semibold))
+                        Text(model.codexCommandDiagnostic.detail)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(2)
+                    }
+                    Spacer()
+                    Button("测试当前动作") { testSelectedAction() }
+                    if selectedCodexCommand != nil {
+                        Button("快捷键设置") { model.openCodexKeyboardShortcutSettings() }
+                        Button("重启并验证") {
+                            model.restartCodexAndVerify(for: selectedRemoteButton)
+                        }
+                    }
+                }
+
+                if let feedback = model.latestActionFeedback {
+                    Divider()
+                    HStack(spacing: 14) {
+                        compactDiagnostic("最近按键", value: feedback.source)
+                        compactDiagnostic("实际快捷键", value: feedback.shortcutName)
+                        compactDiagnostic("Codex 聚焦", value: feedback.focusStatus)
+                        compactDiagnostic(
+                            feedback.succeeded ? "结果" : "失败原因",
+                            value: feedback.result,
+                            tint: feedback.succeeded ? .green : .red
+                        )
+                    }
+                }
+
+                Text(model.configurationStatus)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func compactDiagnostic(
+        _ title: String,
+        value: String,
+        tint: Color = .secondary
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+                .font(.caption2)
+                .foregroundColor(.secondary)
+            Text(value)
+                .font(.caption.weight(.medium))
+                .foregroundColor(tint)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var selectedCodexCommand: CodexCommand? {
+        guard case let .hostCommand(.codex(command)) = settings.binding(for: selectedRemoteButton)
+        else { return nil }
+        return command
+    }
+
+    private var codexDiagnosticTitle: String {
+        switch model.codexCommandDiagnostic.state {
+        case .notCodexAction: return "当前动作：\(settings.binding(for: selectedRemoteButton).displayName)"
+        case .checking: return "Codex 快捷键：检查中"
+        case .effective: return "Codex 快捷键：已生效"
+        case .restartRequired: return "Codex 快捷键：需重启"
+        case .collision: return "Codex 快捷键：存在冲突"
+        case .unsupported: return "Codex 快捷键：不支持"
+        case .commandMissing: return "Codex 快捷键：命令不存在"
+        case .unavailable: return "Codex 快捷键：不可用"
+        }
+    }
+
+    private var codexDiagnosticTint: Color {
+        switch model.codexCommandDiagnostic.state {
+        case .effective: return .green
+        case .checking, .restartRequired: return .orange
+        case .collision, .unsupported, .commandMissing, .unavailable: return .red
+        case .notCodexAction: return .secondary
+        }
+    }
+
+    private func testSelectedAction() {
+        let binding = settings.binding(for: selectedRemoteButton)
+        if binding.requiresTestConfirmation {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "确定测试“\(binding.displayName)”吗？"
+            alert.informativeText = "这个测试会真实发送快捷键，可能提交内容或修改 Codex 中的状态。"
+            alert.addButton(withTitle: "继续测试")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        model.testButtonBinding(for: selectedRemoteButton)
     }
 
     private var djiControlsTab: some View {
@@ -595,6 +721,10 @@ struct SettingsView: View {
                 } else {
                     if installedBundleIdentifiers.contains(PresetApplication.codex.bundleIdentifier) {
                         Menu("Codex 动作") {
+                            Button("搜索、最近与收藏…") {
+                                codexActionPickerButton = button
+                            }
+                            Divider()
                             ForEach(CodexCommand.actionMenuSections, id: \.title) { section in
                                 Menu(section.title) {
                                     ForEach(section.commands) { command in
@@ -610,6 +740,10 @@ struct SettingsView: View {
                             }
                         }
                         Menu("Codex 快捷键") {
+                            Button("搜索、最近与收藏…") {
+                                codexActionPickerButton = button
+                            }
+                            Divider()
                             ForEach(CodexCommand.shortcutMenuSections, id: \.title) { section in
                                 Menu(section.title) {
                                     ForEach(section.commands) { command in
@@ -686,10 +820,9 @@ struct SettingsView: View {
     }
 
     private func setBinding(_ binding: ButtonBinding, for button: RemoteButton) {
-        if button == .microphone {
-            _ = model.setVoiceKeyBinding(binding)
-        } else {
-            settings.setBinding(binding, for: button)
+        _ = model.setButtonBinding(binding, for: button)
+        if selectedRemoteButton == button {
+            model.refreshCodexDiagnostic(for: button)
         }
     }
 
@@ -697,12 +830,36 @@ struct SettingsView: View {
         let panel = NSOpenPanel()
         panel.title = "选择要打开的应用"
         panel.prompt = "选择"
-        panel.allowedFileTypes = ["app"]
+        panel.allowedContentTypes = [.applicationBundle]
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         setBinding(.application(CustomApplication(url: url)), for: button)
+    }
+
+    private func exportConfiguration() {
+        let panel = NSSavePanel()
+        panel.title = "导出 Open Voice Bridge 配置"
+        panel.prompt = "导出"
+        panel.nameFieldStringValue = "open-voice-bridge-config.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        _ = model.exportConfiguration(to: url)
+    }
+
+    private func importConfiguration() {
+        let panel = NSOpenPanel()
+        panel.title = "导入 Open Voice Bridge 配置"
+        panel.prompt = "导入"
+        panel.allowedContentTypes = [.json]
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if model.importConfiguration(from: url) {
+            model.refreshCodexDiagnostic(for: selectedRemoteButton)
+        }
     }
 
     private var permissionsTab: some View {
