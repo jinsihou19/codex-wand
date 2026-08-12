@@ -87,7 +87,7 @@ private final class XiaomiRemoteBridgeAppDelegate: NSObject, NSApplicationDelega
         // squareLength keeps the menu-bar footprint as small as macOS allows.
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            button.toolTip = "Codex Wand"
+            button.toolTip = "Codex 魔杖"
             if let image = statusImage(isStreaming: false) {
                 button.image = image
             } else {
@@ -273,7 +273,7 @@ private final class XiaomiRemoteBridgeAppDelegate: NSObject, NSApplicationDelega
             backing: .buffered,
             defer: false
         )
-        window.title = "Codex Wand"
+        window.title = "Codex 魔杖"
         window.contentViewController = hostingController
         window.delegate = self
         window.isReleasedWhenClosed = false

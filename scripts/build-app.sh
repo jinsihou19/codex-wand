@@ -3,17 +3,17 @@ set -euo pipefail
 
 ROOT="${0:A:h:h}"
 CONFIGURATION="${CONFIGURATION:-release}"
-DEPLOYMENT_TARGET="${OVB_MACOS_DEPLOYMENT_TARGET:-12.0}"
+DEPLOYMENT_TARGET="${CODEX_WAND_MACOS_DEPLOYMENT_TARGET:-12.0}"
 APP_NAME="XiaomiRemoteBridgeMac"
 DISPLAY_NAME="Codex 魔杖"
 OUTPUT_DIR="$ROOT/dist"
 APP_DIR="$OUTPUT_DIR/$DISPLAY_NAME.app"
 ENTITLEMENTS="$ROOT/Resources/XiaomiRemoteBridgeMac.entitlements"
 EXPECTED_RELEASE_TEAM_ID="${APPLE_TEAM_ID:-T486HD59BP}"
-LOCAL_SIGNING_IDENTITY="${OVB_CODESIGN_IDENTITY:-}"
+LOCAL_SIGNING_IDENTITY="${CODEX_WAND_CODESIGN_IDENTITY:-}"
 
 if [[ ! "$DEPLOYMENT_TARGET" =~ '^[0-9]+\.[0-9]+$' ]]; then
-  print -u2 "OVB_MACOS_DEPLOYMENT_TARGET must be a major.minor version"
+  print -u2 "CODEX_WAND_MACOS_DEPLOYMENT_TARGET must be a major.minor version"
   exit 1
 fi
 
@@ -32,8 +32,8 @@ test -f "$ENTITLEMENTS"
 
 AVAILABLE_SIGNING_IDENTITIES="$(security find-identity -v -p codesigning 2>/dev/null)"
 if [[ "$RELEASE_SIGN" -eq 1 ]]; then
-  if [[ -z "${OVB_CODESIGN_IDENTITY:-}" ]]; then
-    print -u2 "OVB_CODESIGN_IDENTITY must name a Developer ID Application identity for --release-sign"
+  if [[ -z "${CODEX_WAND_CODESIGN_IDENTITY:-}" ]]; then
+    print -u2 "CODEX_WAND_CODESIGN_IDENTITY must name a Developer ID Application identity for --release-sign"
     exit 1
   fi
   if [[ "$LOCAL_SIGNING_IDENTITY" != "Developer ID Application:"* ]]; then

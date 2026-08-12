@@ -5,7 +5,7 @@ import Testing
 @Suite("Launch at login")
 struct LaunchAtLoginManagerTests {
     @Test func onlyInstalledApplicationLocationsCanRegister() {
-        let home = URL(fileURLWithPath: "/private/tmp/ovb-test-home")
+        let home = URL(fileURLWithPath: "/private/tmp/codex-wand-test-home")
         #expect(LaunchAtLoginManager.isInstalledApplicationBundle(
             URL(fileURLWithPath: "/Applications/Codex 魔杖.app"),
             homeDirectory: home

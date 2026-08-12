@@ -28,7 +28,7 @@ xcrun swiftc \
   "$ROOT/Sources/XiaomiRemoteBridgeMac/AudioPathDiagnostics.swift" \
   "$ROOT/Tests/SelfTest/main.swift" \
   -o "$OUTPUT"
-OVB_DEVICE_PROFILES_DIR="$ROOT/device-profiles" "$OUTPUT"
+CODEX_WAND_DEVICE_PROFILES_DIR="$ROOT/device-profiles" "$OUTPUT"
 
 python3 "$ROOT/scripts/validate-device-profiles.py"
 
@@ -104,7 +104,7 @@ print "PASS Settings window has one-way sizing and releases its hidden SwiftUI t
 
 INFO_PLIST="$ROOT/Resources/Info.plist"
 test "$(plutil -extract CFBundleDisplayName raw -o - "$INFO_PLIST")" = "Codex 魔杖"
-test "$(plutil -extract CFBundleName raw -o - "$INFO_PLIST")" = "CodexWand"
+test "$(plutil -extract CFBundleName raw -o - "$INFO_PLIST")" = "Codex 魔杖"
 test "$(plutil -extract CFBundleIdentifier raw -o - "$INFO_PLIST")" = \
   "com.jinsihou.CodexWand"
 test "$(plutil -extract CFBundleShortVersionString raw -o - "$INFO_PLIST")" = "0.1.0"

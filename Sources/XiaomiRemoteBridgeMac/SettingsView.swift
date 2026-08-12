@@ -840,7 +840,7 @@ struct SettingsView: View {
 
     private func exportConfiguration() {
         let panel = NSSavePanel()
-        panel.title = "导出 Codex Wand 配置"
+        panel.title = "导出 Codex 魔杖配置"
         panel.prompt = "导出"
         panel.nameFieldStringValue = "codex-wand-config.json"
         panel.allowedContentTypes = [.json]
@@ -850,7 +850,7 @@ struct SettingsView: View {
 
     private func importConfiguration() {
         let panel = NSOpenPanel()
-        panel.title = "导入 Codex Wand 配置"
+        panel.title = "导入 Codex 魔杖配置"
         panel.prompt = "导入"
         panel.allowedContentTypes = [.json]
         panel.canChooseFiles = true

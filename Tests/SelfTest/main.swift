@@ -72,7 +72,7 @@ check(
     "RC003 profile owns identity, transports, and capabilities"
 )
 
-if let profileDirectory = ProcessInfo.processInfo.environment["OVB_DEVICE_PROFILES_DIR"] {
+if let profileDirectory = ProcessInfo.processInfo.environment["CODEX_WAND_DEVICE_PROFILES_DIR"] {
     do {
         let catalog = try DeviceProfileCatalog.load(
             directory: URL(fileURLWithPath: profileDirectory, isDirectory: true)
@@ -830,15 +830,15 @@ check(
 check(
     LaunchAtLoginManager.isInstalledApplicationBundle(
         URL(fileURLWithPath: "/Applications/Codex 魔杖.app"),
-        homeDirectory: URL(fileURLWithPath: "/private/tmp/ovb-test-home")
+        homeDirectory: URL(fileURLWithPath: "/private/tmp/codex-wand-test-home")
     ) &&
         LaunchAtLoginManager.isInstalledApplicationBundle(
-            URL(fileURLWithPath: "/private/tmp/ovb-test-home/Applications/Codex 魔杖.app"),
-            homeDirectory: URL(fileURLWithPath: "/private/tmp/ovb-test-home")
+            URL(fileURLWithPath: "/private/tmp/codex-wand-test-home/Applications/Codex 魔杖.app"),
+            homeDirectory: URL(fileURLWithPath: "/private/tmp/codex-wand-test-home")
         ) &&
         !LaunchAtLoginManager.isInstalledApplicationBundle(
             URL(fileURLWithPath: "/tmp/dist/Codex 魔杖.app"),
-            homeDirectory: URL(fileURLWithPath: "/private/tmp/ovb-test-home")
+            homeDirectory: URL(fileURLWithPath: "/private/tmp/codex-wand-test-home")
         ),
     "login registration accepts installed app locations and rejects dist builds"
 )
@@ -920,7 +920,7 @@ check(
     "modern status refresh cannot hide a loaded legacy login item"
 )
 
-// MARK: XRBM-016 real right-click action
+// MARK: - Real right-click action
 
 check(
     ButtonAction.mouseRightClick.rawValue == "mouseRightClick" &&
@@ -1871,7 +1871,7 @@ check(
     "standalone health + F5 tracker: a runtime revoke fails closed, balances the held key with one .up, and drops the post-revoke report"
 )
 
-// MARK: - RC003 voice-key double-click bridge toggle (XRBM-017)
+// MARK: - RC003 voice-key double-click bridge toggle
 
 // Two complete short taps whose downs fall within the window toggle exactly once,
 // then the detector returns to idle (a following lone tap does not toggle).
@@ -2014,7 +2014,7 @@ check(
     "ATVV voice gate: allows the voice path only while bridging is enabled"
 )
 
-// MARK: - Forced-release ordering: a synthetic .up must not toggle (XRBM-017 RETRY)
+// MARK: - Forced-release ordering: a synthetic .up must not toggle
 
 // The forced-release contract always orders the gesture invalidation before any
 // balancing .up, and only emits the .up when the key is actually held.
@@ -2136,7 +2136,7 @@ check(
     "generation change (unchanged health) while key not held drops the pending first tap; a later tap cannot complete an old double-click"
 )
 
-// MARK: - Disabled-bridge status tracks the reader's seize mode (XRBM-017 review)
+// MARK: - Disabled-bridge status tracks the reader's seize mode
 
 // The disabled-bridge status carries the native-key degradation warning exactly
 // when suppression is not full, so it depends on the reader's exclusive/monitored

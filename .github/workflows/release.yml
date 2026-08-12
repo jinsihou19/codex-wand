@@ -108,8 +108,8 @@ jobs:
             "$EXPECTED_PUBLIC_KEY"
 
           print "APPLE_TEAM_ID=$APPLE_TEAM_ID" >> "$GITHUB_ENV"
-          print "OVB_CODESIGN_IDENTITY=$SIGNING_IDENTITY" >> "$GITHUB_ENV"
-          print "OVB_NOTARY_KEYCHAIN_PROFILE=codex-wand-ci" >> "$GITHUB_ENV"
+          print "CODEX_WAND_CODESIGN_IDENTITY=$SIGNING_IDENTITY" >> "$GITHUB_ENV"
+          print "CODEX_WAND_NOTARY_KEYCHAIN_PROFILE=codex-wand-ci" >> "$GITHUB_ENV"
           print "SIGNING_KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
 
       - name: Build, sign, and notarize release artifacts
@@ -117,9 +117,9 @@ jobs:
         run: |
           set -euo pipefail
           ./scripts/build-app.sh --universal --release-sign
-          ./scripts/notarize-update-app.sh --keychain-profile "$OVB_NOTARY_KEYCHAIN_PROFILE"
+          ./scripts/notarize-update-app.sh --keychain-profile "$CODEX_WAND_NOTARY_KEYCHAIN_PROFILE"
           ./scripts/build-dmg.sh --release-sign --use-existing-app
-          ./scripts/notarize-dmg.sh --keychain-profile "$OVB_NOTARY_KEYCHAIN_PROFILE"
+          ./scripts/notarize-dmg.sh --keychain-profile "$CODEX_WAND_NOTARY_KEYCHAIN_PROFILE"
 
       - name: Create GitHub Release
         env:

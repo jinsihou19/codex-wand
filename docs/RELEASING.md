@@ -1,33 +1,67 @@
-# Release automation
+# Codex 魔杖发布流程
 
-Pushes and pull requests to `main` run the repository checks and Swift package tests on a GitHub-hosted macOS runner.
+`main` 的提交和 Pull Request 会运行仓库检查与 Swift 测试。推送 `v<version>` 标签后，Release workflow 会构建 Universal 应用、签名、公证并创建 GitHub Release。
 
-A tag matching the version in `Resources/Info.plist` creates the signed and notarized GitHub Release. For example, version `0.1.0` must be released with tag `v0.1.0`. The workflow uploads the Sparkle ZIP, signed `appcast.xml`, DMG, and both SHA-256 files. Do not push upstream product tags to this repository.
+## 一次性配置
 
-Create a GitHub Actions environment named `release` and add these secrets:
+在 GitHub 仓库中创建名为 `release` 的 Environment，并配置：
 
-- `APPLE_CERTIFICATE_P12_BASE64`: base64-encoded Developer ID Application certificate and private key exported as `.p12`.
-- `APPLE_CERTIFICATE_PASSWORD`: password protecting that `.p12` file.
-- `APPLE_TEAM_ID`: Apple Developer team identifier.
-- `APPLE_NOTARY_KEY_P8_BASE64`: base64-encoded App Store Connect team API key (`.p8`).
-- `APPLE_NOTARY_KEY_ID`: App Store Connect API key ID.
-- `APPLE_NOTARY_ISSUER_ID`: App Store Connect API issuer ID.
-- `SPARKLE_PRIVATE_KEY`: exact text exported by Sparkle `generate_keys --account codex-wand-ed25519 -x <file>`.
+| Secret | 内容 |
+| --- | --- |
+| `APPLE_CERTIFICATE_P12_BASE64` | Developer ID Application 证书与私钥导出的 `.p12`，Base64 单行文本 |
+| `APPLE_CERTIFICATE_PASSWORD` | `.p12` 密码 |
+| `APPLE_TEAM_ID` | Apple Developer Team ID |
+| `APPLE_NOTARY_KEY_P8_BASE64` | App Store Connect Team API key `.p8`，Base64 单行文本 |
+| `APPLE_NOTARY_KEY_ID` | API key ID |
+| `APPLE_NOTARY_ISSUER_ID` | API issuer ID |
+| `SPARKLE_PRIVATE_KEY` | `generate_keys --account codex-wand-ed25519 -x <file>` 导出的完整私钥文本 |
 
-Encode the two binary credential files without line wrapping before storing them:
+二进制凭据编码时不要换行：
 
 ```bash
 base64 < developer-id.p12 | tr -d '\n'
 base64 < AuthKey_KEYID.p8 | tr -d '\n'
 ```
 
-Before tagging, update `CFBundleShortVersionString`, increment `CFBundleVersion`, and add `release-notes/v<version>.md`. Then run:
+私钥、证书密码和公证凭据不得提交到 Git。
+
+## 发布前检查
+
+1. 更新 `Resources/Info.plist` 中的 `CFBundleShortVersionString`；
+2. 递增 `CFBundleVersion`；
+3. 添加 `release-notes/v<version>.md`；
+4. 确认 appcast、Bundle ID、显示名和最低系统版本没有意外变化；
+5. 运行：
 
 ```bash
 ./scripts/test.sh
 ./scripts/swift-test.sh
-git tag -a v0.1.0 -m "Codex Wand 0.1.0"
+./scripts/build-app.sh --universal
+./scripts/verify-app.sh --universal
+./scripts/build-dmg.sh
+./scripts/verify-dmg.sh
+```
+
+自动测试通过后，还要用同一候选产物完成权限、空闲 CPU、真实遥控器按键、Codex 动作和语音验收。
+
+## 创建版本
+
+版本 `0.1.0` 必须使用标签 `v0.1.0`。标签只在目标提交已经通过 Test workflow 后创建：
+
+```bash
+git tag -a v0.1.0 -m "Codex 魔杖 0.1.0"
 git push origin main v0.1.0
 ```
 
-The `v0.1.0` tag should be created only after `main` has passed the Test workflow. The release job validates the tag/version match before accessing release credentials.
+Release workflow 会先验证标签与 Info.plist 版本一致，之后才读取 release 环境凭据。成功后上传：
+
+- `CodexWand-macOS-<version>.zip` 与 SHA-256；
+- 已签名的 `appcast.xml`；
+- `Codex 魔杖-<version>.dmg` 与 SHA-256；
+- `release-notes/v<version>.md` 作为 GitHub Release 说明。
+
+不要在本仓库复用上游产品标签。不要手工修改已签名的 ZIP 或 appcast；内容变化后必须重新生成签名。
+
+## 失败处理
+
+失败的 workflow 不应创建可下载版本。修复后提交新 commit，并在确认旧标签尚未形成正式 Release 时按 Git 维护流程处理标签；不要把不同内容静默覆盖到已经公开的版本号。已经发布的版本必须用新的语义化版本替代。

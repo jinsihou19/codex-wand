@@ -204,7 +204,7 @@ struct CustomApplication: Codable, Equatable {
 }
 
 enum CodexCommand: String, CaseIterable, Codable, Equatable, Hashable, Identifiable {
-    // Codex Micro's default keycap actions.
+    // Primary Codex actions shown first in the action picker.
     case toggleFastMode = "composer.toggleFastMode"
     case approve = "approval.approve"
     case decline = "approval.decline"

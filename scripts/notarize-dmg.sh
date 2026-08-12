@@ -6,7 +6,7 @@ OUTPUT_DIR="$ROOT/dist"
 DISPLAY_NAME="Codex 魔杖"
 VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$ROOT/Resources/Info.plist")"
 DMG="$OUTPUT_DIR/$DISPLAY_NAME-$VERSION.dmg"
-PROFILE_NAME="${OVB_NOTARY_KEYCHAIN_PROFILE:-}"
+PROFILE_NAME="${CODEX_WAND_NOTARY_KEYCHAIN_PROFILE:-}"
 DMG_WAS_SET=0
 
 while [[ "$#" -gt 0 ]]; do
@@ -33,7 +33,7 @@ while [[ "$#" -gt 0 ]]; do
 done
 
 if [[ -z "$PROFILE_NAME" ]]; then
-  print -u2 "provide --keychain-profile or OVB_NOTARY_KEYCHAIN_PROFILE"
+  print -u2 "provide --keychain-profile or CODEX_WAND_NOTARY_KEYCHAIN_PROFILE"
   exit 1
 fi
 if [[ "$PROFILE_NAME" == *$'\n'* ]]; then

@@ -83,16 +83,16 @@ if [[ "$RELEASE_SIGN" -eq 1 ]]; then
   # untouched while keeping the source archive buildable offline.
   SOURCE_SPARKLE_FRAMEWORK="$SOURCE_DIR/Vendor/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
   SOURCE_SPARKLE_VERSION_DIR="$SOURCE_SPARKLE_FRAMEWORK/Versions/B"
-  codesign --force --options runtime --timestamp --sign "$OVB_CODESIGN_IDENTITY" \
+  codesign --force --options runtime --timestamp --sign "$CODEX_WAND_CODESIGN_IDENTITY" \
     "$SOURCE_SPARKLE_VERSION_DIR/XPCServices/Installer.xpc"
-  codesign --force --options runtime --timestamp --sign "$OVB_CODESIGN_IDENTITY" \
+  codesign --force --options runtime --timestamp --sign "$CODEX_WAND_CODESIGN_IDENTITY" \
     --preserve-metadata=entitlements \
     "$SOURCE_SPARKLE_VERSION_DIR/XPCServices/Downloader.xpc"
-  codesign --force --options runtime --timestamp --sign "$OVB_CODESIGN_IDENTITY" \
+  codesign --force --options runtime --timestamp --sign "$CODEX_WAND_CODESIGN_IDENTITY" \
     "$SOURCE_SPARKLE_VERSION_DIR/Autoupdate"
-  codesign --force --options runtime --timestamp --sign "$OVB_CODESIGN_IDENTITY" \
+  codesign --force --options runtime --timestamp --sign "$CODEX_WAND_CODESIGN_IDENTITY" \
     "$SOURCE_SPARKLE_VERSION_DIR/Updater.app"
-  codesign --force --options runtime --timestamp --sign "$OVB_CODESIGN_IDENTITY" \
+  codesign --force --options runtime --timestamp --sign "$CODEX_WAND_CODESIGN_IDENTITY" \
     "$SOURCE_SPARKLE_FRAMEWORK"
   codesign --verify --deep --strict "$SOURCE_SPARKLE_FRAMEWORK"
 fi
@@ -117,7 +117,7 @@ if [[ "$RELEASE_SIGN" -eq 1 ]]; then
   codesign \
     --force \
     --timestamp \
-    --sign "$OVB_CODESIGN_IDENTITY" \
+    --sign "$CODEX_WAND_CODESIGN_IDENTITY" \
     "$DMG"
   codesign --verify --strict "$DMG"
 

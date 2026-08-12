@@ -7,7 +7,7 @@
 - Reference revision: `85b62185f0fd745e415367331b7c781ead4ada21`
 - License: GNU General Public License v3.0 only (`GPL-3.0-only`)
 
-The four `StatusIcon*Template.png` menu-bar resources are copied unchanged from Remote Mic. That project's separate proprietary logo license explicitly excludes menu-bar status icons from its protected brand-asset list. These template icons are used only as monochrome macOS menu-bar status artwork and are not used as the Codex Wand app icon or logo.
+The four `StatusIcon*Template.png` menu-bar resources are copied unchanged from Remote Mic. That project's separate proprietary logo license explicitly excludes menu-bar status icons from its protected brand-asset list. These template icons are used only as monochrome macOS menu-bar status artwork and are not used as the Codex 魔杖 app icon or logo.
 
 ## Sparkle 2
 
@@ -26,7 +26,7 @@ The macOS application embeds the official universal Sparkle framework so signed 
 - Reference revision: `8a93f321ac71a602300c6cd77f7256fa4b63068e`
 - License: GNU General Public License v3.0 only (`GPL-3.0-only`)
 
-The Xiaomi RC003 ATVV UUIDs, microphone command behavior, IMA/DVI ADPCM decoding order, capability parsing, and HID usage mapping in the first Codex Wand adapter were adapted from this project. The macOS implementation uses Apple public frameworks and does not include the upstream Windows injection, VB-CABLE packaging, commercial branding, or customer systems. Other future device profiles do not inherit this attribution unless they actually use the upstream work.
+The Xiaomi RC003 ATVV UUIDs, microphone command behavior, IMA/DVI ADPCM decoding order, capability parsing, and HID usage mapping in the first Codex 魔杖 adapter were adapted from this project. The macOS implementation uses Apple public frameworks and does not include the upstream Windows injection, VB-CABLE packaging, commercial branding, or customer systems. Other future device profiles do not inherit this attribution unless they actually use the upstream work.
 
 ## BlackHole
 

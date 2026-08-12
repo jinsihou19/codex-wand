@@ -1,138 +1,111 @@
-# Codex Wand 架构
+# Codex 魔杖架构
 
-Codex Wand（Codex 魔杖）面向两类外设：
+本文描述 `codex-wand` 0.1.x 的真实实现边界。当前产品是 macOS 菜单栏应用，不承诺跨平台运行时或第三方插件系统。
 
-1. 自带按键和私有语音协议的语音遥控器，例如 Xiaomi RC003；
-2. 以系统音频设备、USB 接收器或厂商无线链路出现的无线麦克风，例如 DJI Mic 系列。
-
-项目不会假设所有设备都使用 BLE、ATVV 或 HID。设备、传输、协议、音频和平台必须分别建模，只有经过真实平台验证的组合才能标为 `implemented`。
-
-## 分层
+## 运行结构
 
 ```text
-UI shell
-  │
-Application coordinator
-  ├── Device adapter registry
-  │     ├── Identity matcher
-  │     ├── Capability declaration
-  │     └── Protocol/session adapter
-  ├── Transport providers
-  │     ├── BLE GATT
-  │     ├── Bluetooth HID
-  │     ├── USB / system audio input
-  │     └── Future platform-specific transports
-  ├── Audio graph
-  │     ├── Decode / normalize
-  │     ├── gain / channel policy
-  │     └── user-selected output or virtual microphone
-  ├── Action mapping
-  │     ├── logical button actions
-  │     └── platform key / system actions
-  └── Platform backend
-        ├── macOS
-        ├── Windows
-        └── Linux
+AppKit 菜单栏与窗口
+        │
+        ▼
+BridgeAppModel ───────── AppSettings / 配置导入导出
+   │       │
+   │       ├── Codex 动作解析、聚焦与快捷键管理
+   │       ├── HID 按键读取、抑制与动作注入
+   │       ├── Mac Fn 监听与本机麦克风仲裁
+   │       └── 更新、登录项、权限与诊断
+   │
+   └── XiaomiBluetoothBridge
+            ├── CoreBluetooth 连接与 ATVV 会话
+            ├── IMA/DVI ADPCM 解码
+            └── CoreAudio 输出
 ```
 
-### 1. Device profile
+应用入口在 `XiaomiRemoteBridgeMacApp.swift`。`BridgeAppModel` 是界面与底层资源之间的协调器；设置视图不直接拥有蓝牙、HID 或音频会话。
 
-`device-profiles/*.json` 是语言无关的能力与研究状态目录，格式由 `specs/device-profile.schema.json` 约束。Profile 只描述事实：身份、候选传输、能力、平台状态和证据来源；它不是驱动，也不会因为写入一个 JSON 就自动变成“已支持”。
+Swift target `XiaomiRemoteBridgeMac` 是从首个设备适配器延续下来的内部构建标识，不是产品名。对外应用名为“Codex 魔杖”，仓库和技术项目名为 `codex-wand`。
 
-当前 macOS 代码中的 `VoiceBridgeDeviceProfile` 是同一概念的运行时最小实现。RC003 的蓝牙名称与 HID VID/PID 已集中到一个生产 profile，避免第二个设备继续复制硬编码。
+## 遥控器按键链路
 
-### 2. Device adapter
+1. `HIDRemoteMonitor` 精确匹配小米遥控器 HID 身份并读取原始 report；
+2. `RemoteButton` 把 HID usage 转为稳定的逻辑按键；
+3. `AppSettings` 返回该按键当前绑定；
+4. `KeyboardInjector` 执行系统动作、自定义组合键、应用聚焦或 Codex 命令；
+5. 按键松开、设备断开、桥接停用和应用退出都会释放仍按住的状态。
 
-一个设备适配器负责：
+应用优先独占目标遥控器，避免 macOS 原生事件和自定义动作双发。无法独占时进入兼容监听，并在界面中明确提示系统原生按键可能仍存在。
 
-- 精确识别目标设备，不使用容易误连的模糊品牌匹配；
-- 声明其真实能力和需要的传输；
-- 管理设备专属的握手、会话和控制协议；
-- 把设备事件转换成统一的语音帧、按键边沿、状态或控制意图；
-- 在断线、撤权、协议不匹配时失败关闭。
+## Codex 动作链路
 
-Xiaomi RC003 当前由 `XiaomiBluetoothBridge`、`HIDRemoteMonitor` 和 `RemoteVoiceFunctionMapper` 共同组成第一个 macOS 适配器。后续切分必须以真实第二个设备为驱动，避免为了抽象而重写已通过真机验收的路径。
+`CodexCommand` 保存稳定命令 ID、显示名称和可用的快捷键策略。动作执行分为三类：
 
-### 3. Transport provider
+- Codex 已有固定快捷键：直接聚焦 Codex 并向其进程发送组合键；
+- Codex 支持配置但没有固定快捷键：`CodexKeybindingStore` 在用户配置中添加托管快捷键，等待 Codex 重启后生效；
+- 当前 Codex 版本未公开或不允许外部调用：界面禁用该命令，不猜测私有调用方式。
 
-传输提供器只负责平台 I/O，不理解具体产品业务：
+执行前会重新解析 Codex 安装位置和进程。普通目标动作只发送给目标进程；系统级 Codex 热键走独立的全局快捷键路径。具有提交、审批、Git 或环境副作用的动作，在设置页测试时必须再次确认。
 
-- BLE GATT：扫描、连接、characteristic 读写与通知；
-- Bluetooth HID：原始按键 report 与设备移除；
-- USB / system audio：枚举系统已经暴露的音频输入或输出；
-- 未来传输：必须先有官方资料或抓取到的真实设备证据，再加入 schema。
-
-同一设备可以组合多条传输。RC003 使用 BLE GATT 传语音，同时使用 Bluetooth HID 传按键。无线麦克风可能通过厂商无线链路连接接收器，但在电脑端只表现为 USB 数字音频；这类设备不应被强行塞进 BLE 适配器。
-
-### 4. Audio graph
-
-统一音频边界使用显式格式元数据：采样率、位深、声道数、时间顺序和流代次。设备解码器输出规范化 PCM，平台音频后端再决定写入用户选择的回环设备、虚拟麦克风或其他目标。
-
-安全门保持不变：
-
-- 不自动修改系统默认输入/输出；
-- 不上传或保存语音；
-- 测试音不能阻塞真实语音；
-- 新一代连接不能接受旧一代回调或音频帧。
-
-### 5. Action mapping
-
-设备适配器输出逻辑按钮，平台后端把逻辑动作转换为 macOS、Windows 或 Linux 的按键/系统动作。设备的物理 usage 与平台动作不得混在同一个枚举中，否则无法复用设备适配器。
-
-RC003 的 F5→Fn 是一个明确的 macOS 平台策略，只对该设备 HID 身份生效，不属于所有语音设备的通用行为。
-
-### 6. Platform backend
-
-平台后端负责权限、蓝牙/HID API、音频 API、按键注入、虚拟音频选择和生命周期：
-
-| 平台 | 当前状态 | 边界 |
-| --- | --- | --- |
-| macOS | RC003 已实现 | CoreBluetooth、IOHID、CoreAudio、AppKit；最低部署目标 11 |
-| Windows | 未提供 | 未来若恢复实现，需独立验证蓝牙、Raw HID、系统音频和按键注入权限模型 |
-| Linux | planned | 需独立验证 BlueZ、evdev/uhid、PipeWire/PulseAudio 与桌面会话权限 |
-
-这里的 Windows/Linux 技术名只是候选边界，不代表已经选型或实现。
-
-## DJI Mic 2 桌面接入现状
-
-DJI 官方资料说明接收器可以通过 USB-C 连接电脑；发射器直接蓝牙连接的官方兼容范围没有把桌面系统列为通用直连目标，因此项目没有把产品带蓝牙直接等同于桌面麦克风支持。当前 macOS 路径仍以 CoreAudio 系统录音端点可用为通过条件：仅已配对不算成功，也不复用 RC003 的 BLE GATT/ATVV 协议。Windows 适配器不在本仓库维护范围内。
-
-macOS 通过 CoreAudio 枚举用户可选输入，识别 DJI Mic 2 后仍由用户明确选择。选择 DJI 后只显示系统录音输入与硬件控制边界，不启动 RC003 BLE/HID/ATVV 桥，也不修改系统默认麦克风、不保存音频内容。当前状态为开发/真机验收中，不能在连续录音门通过前标为完整支持。
-
-官方依据：
-
-- [DJI Mic 2 Specs](https://www.dji.com/mic-2/specs)
-- [DJI Mic 2 FAQ](https://www.dji.com/mic-2/faq)
-- [Osmo Pocket 3 Specs](https://www.dji.com/osmo-pocket-3/specs)
-
-## 代码与目录演进
-
-当前阶段保持已发布 target 不动：
+## 遥控器语音链路
 
 ```text
-Sources/XiaomiRemoteBridgeMac/   # 已实现的 RC003 macOS 适配器
-device-profiles/                 # 语言无关设备能力与研究状态
-specs/                           # profile schema 与未来公共契约
-docs/                            # 公共架构与接入说明
+BLE GATT / ATVV
+      → 能力协商与会话门
+      → IMA/DVI ADPCM 解码
+      → 16 kHz 单声道 PCM
+      → 增益
+      → 用户选择的 CoreAudio 输出
+      → BlackHole 等回环设备
+      → 目标输入法或语音应用
 ```
 
-当第二个真实设备适配器进入实现后，再根据实际共享量引入：
+每次连接和语音会话都有代次门，迟到通知不能进入新会话。测试音不能抢占真实语音。应用只知道音频是否进入解码器、输出队列和播放器完成回执，不会把第三方输入法是否读取或提交文字伪装成已知状态。
 
-```text
-core/                            # 只有被两个实现复用的状态/音频/动作契约
-devices/<device-id>/             # 设备协议与适配器
-platforms/macos/
-platforms/windows/
-platforms/linux/
-apps/<platform>/
-```
+## Fn 与本机麦克风
 
-在第二个实现出现前不决定共享核心必须使用 Swift、Rust、C++ 或其他语言。先用 schema 固定跨语言事实，再由真实复用与部署约束选择实现语言。
+遥控器语音键的真实 F5 边沿只对已验证的小米 HID 身份转换为 Mac Fn/🌐︎。映射写入后必须读回验证，应用退出或设备失效时恢复。
 
+可选的本机麦克风桥接由物理 Fn 驱动，并遵守以下仲裁：
 
-## 兼容原则
+- 只在用户开启、权限有效且 Fn 按住时采集；
+- 遥控器语音开始后立即停止本机麦克风；
+- 输入与输出相同、权限撤销、设备消失或会话结束时失败关闭；
+- 不落盘、不上传、不修改系统默认音频设备。
 
-- 应用名、Bundle ID、签名身份和更新源共同构成发布身份，修改时必须一起验收。
-- Codex 魔杖从 `v0.1.0` 开始发布；上游版本历史记录在 `UPSTREAM.md`。
-- 新设备必须单独标注 `research / planned / implemented / unsupported`。
-- 新平台必须完成自身权限、安装、音频和真机门，不能继承 macOS PASS。
+## 状态与持久化
+
+`AppSettings` 使用 UserDefaults 保存按键绑定、输出设备、Fn 选项、双击选项、Codex 收藏与最近使用。桥接当前的启用/停用状态不持久化，重启应用后恢复启用。
+
+配置导出只包含可验证的按键与 Codex 配置。导入限制为 1 MB，校验 schema、按键、动作、命令 ID 和快捷键格式，不接受任意可执行内容。
+
+## 设备目录
+
+`device-profiles/*.json` 是能力、身份、传输和研究状态目录，由 `specs/device-profile.schema.json` 约束。Profile 不是驱动；只有代码、自动测试和目标平台真机验收全部完成，平台状态才能标为 `implemented`。
+
+RC003 与 ARN9 当前复用小米 BLE/HID 实现。DJI Mic 2 只通过 CoreAudio 枚举研究系统音频输入，不复用 ATVV 或遥控器按键路径。
+
+## 权限与失败关闭
+
+| 能力 | macOS 权限或边界 |
+| --- | --- |
+| BLE 连接 | 蓝牙权限 |
+| 原始 HID 与物理 Fn | 输入监控 |
+| 按键与鼠标事件注入 | 辅助功能 |
+| Mac Fn 本机音频 | 麦克风 |
+| 应用更新 | HTTPS appcast、EdDSA 更新签名、同团队代码签名 |
+
+身份不匹配、协议不满足、权限不足、映射读回失败或音频图不安全时，对应能力关闭；不能用“看起来可用”的状态代替验证结果。
+
+## 构建与发布边界
+
+- Swift Package 最低平台：macOS 12；
+- 发布产物：Universal `Codex 魔杖.app`、DMG、Sparkle ZIP、appcast 和校验和；
+- Bundle ID：`com.jinsihou.CodexWand`；
+- 版本从 `0.1.0 (1)` 开始；
+- GitHub Actions 负责测试，版本标签负责签名、公证和发布；
+- 正式包必须使用 Developer ID Application、hardened runtime、安全时间戳和 Apple 公证。
+
+## 测试边界
+
+`scripts/test.sh` 运行无框架自测与仓库契约检查；`scripts/swift-test.sh` 运行 Swift Testing 测试。构建脚本还验证双架构、Info.plist、权限、嵌套签名、资源白名单、DMG 内容和版本一致性。
+
+自动测试不能替代蓝牙、HID、真实语音、TCC 权限和目标 macOS 版本的真机验收。

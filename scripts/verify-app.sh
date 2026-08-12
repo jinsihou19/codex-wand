@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="${0:A:h:h}"
 ENTITLEMENTS="$ROOT/Resources/XiaomiRemoteBridgeMac.entitlements"
 EXPECTED_RELEASE_TEAM_ID="${APPLE_TEAM_ID:-T486HD59BP}"
-EXPECTED_DEPLOYMENT_TARGET="${OVB_MACOS_DEPLOYMENT_TARGET:-12.0}"
+EXPECTED_DEPLOYMENT_TARGET="${CODEX_WAND_MACOS_DEPLOYMENT_TARGET:-12.0}"
 UNIVERSAL=0
 REQUIRE_DEVELOPER_ID=0
 APP=""
@@ -66,7 +66,7 @@ cmp -s \
 test "$(plutil -extract CFBundleIdentifier raw -o - "$PLIST")" = \
   "com.jinsihou.CodexWand"
 test "$(plutil -extract CFBundleDisplayName raw -o - "$PLIST")" = "Codex 魔杖"
-test "$(plutil -extract CFBundleName raw -o - "$PLIST")" = "CodexWand"
+test "$(plutil -extract CFBundleName raw -o - "$PLIST")" = "Codex 魔杖"
 test "$(plutil -extract CFBundleShortVersionString raw -o - "$PLIST")" = "0.1.0"
 test "$(plutil -extract CFBundleVersion raw -o - "$PLIST")" = "1"
 test "$(plutil -extract LSUIElement raw -o - "$PLIST")" = "false"

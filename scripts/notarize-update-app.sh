@@ -6,7 +6,7 @@ DISPLAY_NAME="Codex 魔杖"
 APP="$ROOT/dist/$DISPLAY_NAME.app"
 VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$ROOT/Resources/Info.plist")"
 BUILD="$(plutil -extract CFBundleVersion raw -o - "$ROOT/Resources/Info.plist")"
-PROFILE_NAME="${OVB_NOTARY_KEYCHAIN_PROFILE:-}"
+PROFILE_NAME="${CODEX_WAND_NOTARY_KEYCHAIN_PROFILE:-}"
 UPDATE_BASENAME="CodexWand-macOS-$VERSION.zip"
 UPDATE_ARCHIVE="$ROOT/dist/$UPDATE_BASENAME"
 RELEASE_NOTES="$ROOT/release-notes/v$VERSION.md"
@@ -35,7 +35,7 @@ while [[ "$#" -gt 0 ]]; do
 done
 
 if [[ -z "$PROFILE_NAME" ]]; then
-  print -u2 "provide --keychain-profile or OVB_NOTARY_KEYCHAIN_PROFILE"
+  print -u2 "provide --keychain-profile or CODEX_WAND_NOTARY_KEYCHAIN_PROFILE"
   exit 1
 fi
 

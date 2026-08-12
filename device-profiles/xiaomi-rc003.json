@@ -61,7 +61,7 @@
     {
       "platform": "linux",
       "status": "planned",
-      "notes": "No Codex Wand Linux adapter has been implemented."
+      "notes": "No codex-wand Linux adapter has been implemented."
     }
   ],
   "sources": [
