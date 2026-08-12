@@ -9,7 +9,7 @@ OUTPUT_DIR="$ROOT/dist"
 APP_DIR="$OUTPUT_DIR/$DISPLAY_NAME.app"
 ENTITLEMENTS="$ROOT/Resources/XiaomiRemoteBridgeMac.entitlements"
 EXPECTED_RELEASE_TEAM_ID="T486HD59BP"
-LOCAL_SIGNING_IDENTITY="${OVB_CODESIGN_IDENTITY:-Open Voice Bridge Local Code Signing}"
+LOCAL_SIGNING_IDENTITY="${OVB_CODESIGN_IDENTITY:-}"
 
 UNIVERSAL=0
 RELEASE_SIGN=0
@@ -36,6 +36,16 @@ if [[ "$RELEASE_SIGN" -eq 1 ]]; then
   fi
   if ! rg -Fq "\"$LOCAL_SIGNING_IDENTITY\"" <<<"$AVAILABLE_SIGNING_IDENTITIES"; then
     print -u2 "Developer ID signing identity is not available in the current keychain"
+    exit 1
+  fi
+else
+  LOCAL_SIGNING_IDENTITY="${LOCAL_SIGNING_IDENTITY:-$(
+    sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' \
+      <<<"$AVAILABLE_SIGNING_IDENTITIES" | head -n 1
+  )}"
+  if [[ -z "$LOCAL_SIGNING_IDENTITY" ]] || \
+     ! rg -Fq "\"$LOCAL_SIGNING_IDENTITY\"" <<<"$AVAILABLE_SIGNING_IDENTITIES"; then
+    print -u2 "A valid Apple Development signing identity is required for local builds"
     exit 1
   fi
 fi
@@ -137,7 +147,7 @@ if [[ "$RELEASE_SIGN" -eq 1 ]]; then
     --timestamp \
     --sign "$LOCAL_SIGNING_IDENTITY" \
     "$APP_DIR"
-elif rg -Fq "\"$LOCAL_SIGNING_IDENTITY\"" <<<"$AVAILABLE_SIGNING_IDENTITIES"; then
+else
   print "codesign identity: $LOCAL_SIGNING_IDENTITY"
   HARDENED_RUNTIME=1
   sign_sparkle_components "$LOCAL_SIGNING_IDENTITY"
@@ -147,10 +157,6 @@ elif rg -Fq "\"$LOCAL_SIGNING_IDENTITY\"" <<<"$AVAILABLE_SIGNING_IDENTITIES"; th
     --options runtime \
     --sign "$LOCAL_SIGNING_IDENTITY" \
     "$APP_DIR"
-else
-  print "codesign identity: ad-hoc fallback (hardened runtime disabled for bundled Sparkle)"
-  sign_sparkle_components -
-  codesign --force --entitlements "$ENTITLEMENTS" --sign - "$APP_DIR"
 fi
 codesign --verify --deep --strict "$APP_DIR"
 

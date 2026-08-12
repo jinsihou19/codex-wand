@@ -129,7 +129,7 @@ ARN9 普通款使用同一语音/Fn 行为和同一套默认动作，但映射�
    - macOS 13 或以上：进入“系统设置 → 隐私与安全性”，在安全性提示处选择“仍要打开”；
    - macOS 11/12：进入“系统偏好设置 → 安全性与隐私 → 通用”，选择“仍要打开”。
 
-v0.3.7 起的 macOS 正式包使用 Apple Developer ID Application 同时签署 App 本体和 DMG 容器，启用 hardened runtime、安全时间戳并装订 Apple 公证 ticket。v0.3.6 及更早公开测试包仍是 ad-hoc/未公证历史产物。只应从本项目 Release 或你信任的分享者处取安装包。维护者的本地开发构建仍可使用 `Open Voice Bridge Local Code Signing` 持久本机身份或 ad-hoc 回退；只有显式 `--release-sign` 构建并通过公证验证的 DMG 才是正式发行包。
+v0.3.7 起的 macOS 正式包使用 Apple Developer ID Application 同时签署 App 本体和 DMG 容器，启用 hardened runtime、安全时间戳并装订 Apple 公证 ticket。v0.3.6 及更早公开测试包仍是 ad-hoc/未公证历史产物。只应从本项目 Release 或你信任的分享者处取安装包。维护者的本地开发构建会自动使用钥匙串中的 Apple Development 身份，不再回退到 ad-hoc 签名；只有显式 `--release-sign` 构建并通过公证验证的 DMG 才是正式发行包。
 
 v0.4.0 是首个带应用内更新的版本。由于 v0.3.9 及更早版本没有更新器，需要手动安装 v0.4.0 一次；以后可从菜单栏“检查更新…”或“设置 → 连接 → 应用”检查。默认每天最多自动检查一次，发现更新会显示版本和说明并等待确认，不会静默安装。可随时关闭“自动检查更新”；更新检查不上传语音、设备信息或系统画像。
 
