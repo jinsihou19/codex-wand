@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="${0:A:h:h}"
 ENTITLEMENTS="$ROOT/Resources/XiaomiRemoteBridgeMac.entitlements"
 EXPECTED_RELEASE_TEAM_ID="T486HD59BP"
+EXPECTED_DEPLOYMENT_TARGET="${OVB_MACOS_DEPLOYMENT_TARGET:-11.0}"
 UNIVERSAL=0
 REQUIRE_DEVELOPER_ID=0
 APP=""
@@ -62,7 +63,8 @@ test "$(plutil -extract CFBundleIdentifier raw -o - "$PLIST")" = \
 test "$(plutil -extract LSUIElement raw -o - "$PLIST")" = "false"
 test "$(plutil -extract CFBundleIconFile raw -o - "$PLIST")" = \
   "OpenVoiceBridge.icns"
-test "$(plutil -extract LSMinimumSystemVersion raw -o - "$PLIST")" = "11.0"
+test "$(plutil -extract LSMinimumSystemVersion raw -o - "$PLIST")" = \
+  "$EXPECTED_DEPLOYMENT_TARGET"
 test -n "$(plutil -extract NSBluetoothAlwaysUsageDescription raw -o - "$PLIST")"
 test -n "$(plutil -extract NSMicrophoneUsageDescription raw -o - "$PLIST")"
 test "$(plutil -extract SUFeedURL raw -o - "$PLIST")" = \
@@ -183,8 +185,8 @@ if [[ "$UNIVERSAL" -eq 1 ]]; then
   done
   for arch in arm64 x86_64; do
     BUILD_INFO="$(xcrun vtool -show-build -arch "$arch" "$BINARY")"
-    if ! rg -q '^    minos 11\.0$' <<<"$BUILD_INFO"; then
-      print -u2 "unexpected minimum macOS version for $arch (expected 11.0)"
+    if ! rg -q "^    minos ${EXPECTED_DEPLOYMENT_TARGET//./\\.}$" <<<"$BUILD_INFO"; then
+      print -u2 "unexpected minimum macOS version for $arch (expected $EXPECTED_DEPLOYMENT_TARGET)"
       print -u2 -- "$BUILD_INFO"
       exit 1
     fi

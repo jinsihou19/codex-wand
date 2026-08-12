@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT="${0:A:h:h}"
 CONFIGURATION="${CONFIGURATION:-release}"
+DEPLOYMENT_TARGET="${OVB_MACOS_DEPLOYMENT_TARGET:-11.0}"
 APP_NAME="XiaomiRemoteBridgeMac"
 DISPLAY_NAME="小米遥控器桥接"
 OUTPUT_DIR="$ROOT/dist"
@@ -10,6 +11,11 @@ APP_DIR="$OUTPUT_DIR/$DISPLAY_NAME.app"
 ENTITLEMENTS="$ROOT/Resources/XiaomiRemoteBridgeMac.entitlements"
 EXPECTED_RELEASE_TEAM_ID="T486HD59BP"
 LOCAL_SIGNING_IDENTITY="${OVB_CODESIGN_IDENTITY:-}"
+
+if [[ ! "$DEPLOYMENT_TARGET" =~ '^[0-9]+\.[0-9]+$' ]]; then
+  print -u2 "OVB_MACOS_DEPLOYMENT_TARGET must be a major.minor version"
+  exit 1
+fi
 
 UNIVERSAL=0
 RELEASE_SIGN=0
@@ -51,10 +57,22 @@ else
 fi
 
 if [[ "$UNIVERSAL" -eq 1 ]]; then
-  xcrun swift build -c "$CONFIGURATION" --triple arm64-apple-macosx11.0
-  ARM64_BIN_DIR="$(xcrun swift build -c "$CONFIGURATION" --triple arm64-apple-macosx11.0 --show-bin-path)"
-  xcrun swift build -c "$CONFIGURATION" --triple x86_64-apple-macosx11.0
-  X86_64_BIN_DIR="$(xcrun swift build -c "$CONFIGURATION" --triple x86_64-apple-macosx11.0 --show-bin-path)"
+  ARM64_SCRATCH="$ROOT/.build/arm64-$CONFIGURATION"
+  X86_64_SCRATCH="$ROOT/.build/x86_64-$CONFIGURATION"
+  xcrun swift build -c "$CONFIGURATION" \
+    --scratch-path "$ARM64_SCRATCH" \
+    --triple "arm64-apple-macosx$DEPLOYMENT_TARGET"
+  ARM64_BIN_DIR="$(xcrun swift build -c "$CONFIGURATION" \
+    --scratch-path "$ARM64_SCRATCH" \
+    --triple "arm64-apple-macosx$DEPLOYMENT_TARGET" \
+    --show-bin-path)"
+  xcrun swift build -c "$CONFIGURATION" \
+    --scratch-path "$X86_64_SCRATCH" \
+    --triple "x86_64-apple-macosx$DEPLOYMENT_TARGET"
+  X86_64_BIN_DIR="$(xcrun swift build -c "$CONFIGURATION" \
+    --scratch-path "$X86_64_SCRATCH" \
+    --triple "x86_64-apple-macosx$DEPLOYMENT_TARGET" \
+    --show-bin-path)"
 
   UNIVERSAL_BIN="$ROOT/.build/universal-$CONFIGURATION/$APP_NAME"
   mkdir -p "${UNIVERSAL_BIN:h}"
@@ -83,6 +101,8 @@ ditto --norsrc --noextattr --noqtn --noacl \
 strip -S -x "$APP_DIR/Contents/MacOS/$APP_NAME"
 ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
+plutil -replace LSMinimumSystemVersion -string "$DEPLOYMENT_TARGET" \
+  "$APP_DIR/Contents/Info.plist"
 ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/LICENSE" "$APP_DIR/Contents/Resources/LICENSE"
 ditto --norsrc --noextattr --noqtn --noacl \
