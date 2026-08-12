@@ -208,6 +208,14 @@ struct RemoteButtonsTests {
         #expect(ButtonBinding.preset(.arrowUp).allowsRepeat)
     }
 
+    @Test func nonApplicationActionsAreGroupedOnce() {
+        let grouped = ButtonAction.menuSections.flatMap(\.actions)
+        let nonApplicationActions = ButtonAction.allCases.filter { $0.presetApplication == nil }
+        #expect(grouped.count == nonApplicationActions.count)
+        #expect(Set(grouped.map(\.rawValue)) == Set(nonApplicationActions.map(\.rawValue)))
+        #expect(ButtonAction.openCodex.displayName == "打开并聚焦 Codex")
+    }
+
     @Test func customApplicationBindingRoundTrips() throws {
         let url = URL(fileURLWithPath: "/Applications/Example.app")
         let application = CustomApplication(url: url)
@@ -220,6 +228,297 @@ struct RemoteButtonsTests {
         #expect(decoded == binding)
         #expect(binding.displayName == "打开 Example")
         #expect(!binding.allowsRepeat)
+    }
+
+    @Test func codexCommandsKeepStableIdentifiersAndKeyboardFallbacks() throws {
+        let expected: [(CodexCommand, String, KeyChord)] = [
+            (.approve, "approval.approve", KeyChord(keyCode: 36, keyLabel: "Return", modifiers: [])),
+            (.decline, "approval.decline", KeyChord(keyCode: 53, keyLabel: "Escape", modifiers: [])),
+            (.submit, "composer.submit", KeyChord(keyCode: 36, keyLabel: "Return", modifiers: [])),
+            (.newTask, "newTask", KeyChord(keyCode: 45, keyLabel: "N", modifiers: [.command])),
+            (.archiveTask, "archiveThread", KeyChord(keyCode: 0, keyLabel: "A", modifiers: [.command, .shift])),
+            (.toggleTaskPin, "toggleThreadPin", KeyChord(keyCode: 35, keyLabel: "P", modifiers: [.command, .option])),
+            (.settings, "settings", KeyChord(keyCode: 43, keyLabel: ",", modifiers: [.command])),
+            (.toggleTerminal, "toggleTerminal", KeyChord(keyCode: 50, keyLabel: "`", modifiers: [.control])),
+            (.openBrowserTab, "openBrowserTab", KeyChord(keyCode: 17, keyLabel: "T", modifiers: [.command])),
+            (.toggleSidebar, "toggleSidebar", KeyChord(keyCode: 11, keyLabel: "B", modifiers: [.command])),
+            (.openFolder, "openFolder", KeyChord(keyCode: 31, keyLabel: "O", modifiers: [.command])),
+            (.openSideChat, "openSideChat", KeyChord(keyCode: 1, keyLabel: "S", modifiers: [.command, .option])),
+            (.navigateBack, "navigateBack", KeyChord(keyCode: 33, keyLabel: "[", modifiers: [.command])),
+            (.navigateForward, "navigateForward", KeyChord(keyCode: 30, keyLabel: "]", modifiers: [.command])),
+            (.environmentAction, "environmentAction1", KeyChord(keyCode: 2, keyLabel: "D", modifiers: [.command, .shift])),
+        ]
+
+        #expect(expected.count == 15)
+        #expect(CodexCommand.allCases.count == 103)
+        for (command, identifier, fallback) in expected {
+            let hostCommand = HostCommand.codex(command)
+            #expect(hostCommand.identifier == identifier)
+            #expect(hostCommand.targetApplication == .codex)
+            #expect(hostCommand.keyboardFallback == fallback)
+            #expect(command.isExternallyCallable)
+        }
+
+
+        let privateCommands: [CodexCommand] = [
+            .toggleFastMode, .forkThread, .feedback, .copyConversationMarkdown,
+            .toggleReviewTab, .gitCommit, .gitCreateDraftPullRequest, .gitCreateBranch,
+            .gitMergePullRequest, .gitCreatePullRequest, .addPhotos, .manageTasks,
+            .increaseReasoningEffort, .decreaseReasoningEffort, .addFiles, .openSkills,
+        ]
+        #expect(privateCommands.count == 16)
+        for command in privateCommands {
+            #expect(command.keyboardFallback == nil)
+            #expect(command.managedKeyboardFallback != nil)
+            #expect(command.usesManagedKeyboardFallback)
+            #expect(command.isExternallyCallable)
+        }
+
+        let codexMicroIdentifiers = Set([
+            "composer.toggleFastMode", "approval.approve", "approval.decline", "forkThread",
+            "composer.submit", "feedback", "toggleTerminal", "copyConversationMarkdown",
+            "archiveThread", "newTask", "openBrowserTab", "toggleThreadPin",
+            "toggleReviewTab", "environmentAction1", "git.commit",
+            "git.createDraftPullRequest", "git.createBranch", "git.mergePullRequest",
+            "git.createPullRequest", "composer.addPhotos", "settings", "openSideChat",
+            "manageTasks", "composer.increaseReasoningEffort",
+            "composer.decreaseReasoningEffort", "openFolder", "composer.addFiles", "openSkills",
+        ])
+        #expect(codexMicroIdentifiers.count == 28)
+        #expect(codexMicroIdentifiers.isSubset(of: Set(CodexCommand.allCases.map(\.rawValue))))
+
+        let actionCommands = CodexCommand.actionMenuSections.flatMap(\.commands)
+        let shortcutCommands = CodexCommand.shortcutMenuSections.flatMap(\.commands)
+        let expectedShortcutIdentifiers = Set([
+            "newProjectlessTask", "quickChat", "temporaryChat", "openThreadInNewWindow",
+            "openControlWindow", "toggleDebugModal", "undoAppAction", "redoAppAction",
+            "composer.openModelPicker", "composer.openProjectPicker", "composer.startVoiceMode",
+            "realtimeVoice.toggleMicrophoneMute", "realtimeVoice.toggleOutputMute",
+            "realtimeVoice.endCall", "composer.startDictation", "composer.captureAppshot",
+            "composer.cycleReasoningEffort", "composer.togglePlanMode",
+            "composer.toggleWorktreeMode", "composer.toggleWorkRunLocation",
+            "git.openPullRequest", "openAvatarOverlay", "searchChats", "togglePriorityFilter",
+            "previousTab", "previousThread", "previousRecentThread", "nextTab", "nextThread",
+            "nextRecentThread", "switchToMode1", "switchToMode2", "switchToMode3",
+            "codexMicroSettings", "mcpSettings", "personalitySettings", "importExternalAgent",
+            "keyboardShortcuts", "showKeyboardShortcuts", "clearAllUnreads", "forceReloadSkills",
+            "toggleBottomPanel", "togglePinnedSummary", "toggleBrowserPanel", "openReviewTab",
+            "toggleSidePanel", "toggleMaximizeSidePanel", "findInThread", "goToLine",
+            "focusBrowserAddressBar", "navigateBrowserBack", "navigateBrowserForward", "logOut",
+            "environmentAction2", "environmentAction3", "environmentAction4",
+            "environmentAction5", "environmentAction6", "environmentAction7",
+            "environmentAction8", "environmentAction9", "thread1", "thread2", "thread3",
+            "thread4", "thread5", "thread6", "thread7", "thread8", "thread9",
+            "hotkeyWindow", "toggleFileTreePanel",
+        ])
+        #expect(actionCommands.count == 31)
+        #expect(shortcutCommands.count == 72)
+        #expect(Set(shortcutCommands.map(\.rawValue)) == expectedShortcutIdentifiers)
+        #expect(Set(actionCommands).isDisjoint(with: Set(shortcutCommands)))
+        #expect(Set(actionCommands + shortcutCommands) == Set(CodexCommand.allCases))
+
+        let unavailableCommands = Set(CodexCommand.allCases.filter { !$0.isExternallyCallable })
+        #expect(unavailableCommands == [.captureAppshot, .codexMicroSettings])
+        #expect(shortcutCommands.filter(\.isExternallyCallable).count == 70)
+
+        let managedCommands = CodexCommand.allCases.filter(\.usesManagedKeyboardFallback)
+        #expect(managedCommands.count == 47)
+        #expect(Set(managedCommands.compactMap(\.managedKeyboardFallback)).count == 47)
+        for command in managedCommands {
+            let chord = try #require(command.managedKeyboardFallback)
+            #expect(KeyChord(codexAccelerator: chord.codexAccelerator) == chord)
+        }
+    }
+
+    @Test func codexHostCommandBindingRoundTripsAndPersists() throws {
+        let binding = ButtonBinding.hostCommand(.codex(.toggleSidebar))
+        let decoded = try JSONDecoder().decode(
+            ButtonBinding.self,
+            from: JSONEncoder().encode(binding)
+        )
+        #expect(decoded == binding)
+        #expect(binding.displayName == "Codex：开关侧栏")
+        #expect(!binding.allowsRepeat)
+
+        let suiteName = "XiaomiRemoteBridgeMacTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(
+            try JSONEncoder().encode([RemoteButton.menu.rawValue: binding]),
+            forKey: "buttonBindingsV2"
+        )
+        #expect(AppSettings(defaults: defaults).binding(for: .menu) == binding)
+    }
+
+    @Test func codexHostCommandOpensCodexAndPostsOnlyToItsProcess() {
+        let command = HostCommand.codex(.toggleSidebar)
+        let codexURL = URL(fileURLWithPath: "/Applications/ChatGPT.app")
+        let codexProcessIdentifier: pid_t = 4_242
+        var openedApplication: PresetApplication?
+        var posted: (pid_t, KeyChord)?
+
+        #expect(KeyboardInjector.send(
+            command,
+            applicationURL: { _ in codexURL },
+            applicationOpener: { _, application, completion in
+                openedApplication = application
+                completion(codexProcessIdentifier, nil)
+            },
+            accessibilityTrusted: { true },
+            targetKeyPoster: { processIdentifier, chord in
+                posted = (processIdentifier, chord)
+                return true
+            }
+        ))
+        #expect(openedApplication == .codex)
+        #expect(posted?.0 == codexProcessIdentifier)
+        #expect(posted?.1 == command.keyboardFallback)
+    }
+
+    @Test func codexCommandFailsClosedWhenNoShortcutCanBeResolved() {
+        var requestedApplicationURL = false
+        var openedApplication = false
+        var postedKey = false
+
+        #expect(!KeyboardInjector.send(
+            .codex(.forkThread),
+            applicationURL: { _ in
+                requestedApplicationURL = true
+                return URL(fileURLWithPath: "/Applications/ChatGPT.app")
+            },
+            applicationOpener: { _, _, _ in openedApplication = true },
+            accessibilityTrusted: { true },
+            targetKeyPoster: { _, _ in
+                postedKey = true
+                return true
+            },
+            shortcutResolver: { _ in nil }
+        ))
+        #expect(!requestedApplicationURL)
+        #expect(!openedApplication)
+        #expect(!postedKey)
+    }
+
+    @Test func managedCodexCommandOpensCodexAndPostsAfterScheduling() {
+        let command = HostCommand.codex(.forkThread)
+        let codexURL = URL(fileURLWithPath: "/Applications/ChatGPT.app")
+        var posted: (pid_t, KeyChord)?
+        var scheduled = false
+
+        #expect(KeyboardInjector.send(
+            command,
+            applicationURL: { _ in codexURL },
+            applicationOpener: { _, _, completion in completion(4_242, nil) },
+            accessibilityTrusted: { true },
+            targetKeyPoster: { processIdentifier, chord in
+                posted = (processIdentifier, chord)
+                return true
+            },
+            shortcutResolver: { hostCommand in
+                guard case let .codex(codexCommand) = hostCommand else { return nil }
+                return codexCommand.managedKeyboardFallback
+            },
+            managedShortcutScheduler: { action in
+                scheduled = true
+                action()
+            }
+        ))
+        #expect(scheduled)
+        #expect(posted?.0 == 4_242)
+        #expect(posted?.1 == CodexCommand.forkThread.managedKeyboardFallback)
+    }
+
+    @Test func globalCodexShortcutUsesTheSystemHotkeyPath() throws {
+        let command = HostCommand.codex(.hotkeyWindow)
+        let shortcut = try #require(CodexCommand.hotkeyWindow.managedKeyboardFallback)
+        var targeted = false
+        var globallyPosted: KeyChord?
+
+        #expect(KeyboardInjector.send(
+            command,
+            applicationURL: { _ in URL(fileURLWithPath: "/Applications/ChatGPT.app") },
+            applicationOpener: { _, _, completion in completion(4_242, nil) },
+            accessibilityTrusted: { true },
+            targetKeyPoster: { _, _ in
+                targeted = true
+                return true
+            },
+            globalKeyPoster: { chord in
+                globallyPosted = chord
+                return true
+            },
+            shortcutResolver: { _ in shortcut },
+            managedShortcutScheduler: { $0() }
+        ))
+        #expect(!targeted)
+        #expect(globallyPosted == shortcut)
+    }
+
+    @Test func managedCodexKeybindingIsAddedWithoutReplacingOtherEntries() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let url = directory.appendingPathComponent("keybindings.json")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let existing = [CodexKeybindingEntry(command: "newTask", key: "Command+N")]
+        try JSONEncoder().encode(existing).write(to: url)
+
+        let installed = CodexKeybindingStore.resolveOrInstall(.forkThread, at: url)
+        #expect(installed == CodexCommand.forkThread.managedKeyboardFallback)
+        let entries = try JSONDecoder().decode(
+            [CodexKeybindingEntry].self,
+            from: Data(contentsOf: url)
+        )
+        #expect(entries.contains(existing[0]))
+        #expect(entries.contains(CodexKeybindingEntry(
+            command: CodexCommand.forkThread.rawValue,
+            key: installed?.codexAccelerator
+        )))
+        #expect(CodexKeybindingStore.resolveOrInstall(.forkThread, at: url) == installed)
+        #expect(try JSONDecoder().decode(
+            [CodexKeybindingEntry].self,
+            from: Data(contentsOf: url)
+        ).filter { $0.command == CodexCommand.forkThread.rawValue }.count == 1)
+    }
+
+    @Test func managedCodexKeybindingUsesCustomShortcutAndRespectsExplicitDisable() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let url = directory.appendingPathComponent("keybindings.json")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let custom = [CodexKeybindingEntry(command: CodexCommand.forkThread.rawValue, key: "Command+Shift+F12")]
+        try JSONEncoder().encode(custom).write(to: url)
+        #expect(CodexKeybindingStore.resolveOrInstall(.forkThread, at: url) == KeyChord(
+            keyCode: 111,
+            keyLabel: "F12",
+            modifiers: [.command, .shift]
+        ))
+
+        let disabled = [CodexKeybindingEntry(command: CodexCommand.forkThread.rawValue, key: nil)]
+        try JSONEncoder().encode(disabled).write(to: url)
+        #expect(CodexKeybindingStore.resolveOrInstall(.forkThread, at: url) == nil)
+    }
+
+    @Test func codexKeybindingStoreHonorsOverridesForCommandsWithDefaults() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let url = directory.appendingPathComponent("keybindings.json")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let custom = [CodexKeybindingEntry(command: CodexCommand.newTask.rawValue, key: "Control+Option+N")]
+        try JSONEncoder().encode(custom).write(to: url)
+        #expect(CodexKeybindingStore.resolveOrInstall(.newTask, at: url) == KeyChord(
+            keyCode: 45,
+            keyLabel: "N",
+            modifiers: [.control, .option]
+        ))
+
+        let disabled = [CodexKeybindingEntry(command: CodexCommand.newTask.rawValue, key: nil)]
+        try JSONEncoder().encode(disabled).write(to: url)
+        #expect(CodexKeybindingStore.resolveOrInstall(.newTask, at: url) == nil)
     }
 
     @Test func codexLaunchRequestsAccessibilityComposerFocus() {

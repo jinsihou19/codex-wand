@@ -10,6 +10,10 @@ enum KeyboardInjector {
         @escaping (pid_t?, Error?) -> Void
     ) -> Void
     typealias ApplicationFocuser = (URL, PresetApplication, pid_t, UInt64) -> Void
+    typealias TargetKeyPoster = (pid_t, KeyChord) -> Bool
+    typealias GlobalKeyPoster = (KeyChord) -> Bool
+    typealias HostCommandShortcutResolver = (HostCommand) -> KeyChord?
+    typealias ActionScheduler = (@escaping () -> Void) -> Void
 
     struct AccessibilityTextCandidate: Equatable {
         let role: String
@@ -187,8 +191,83 @@ enum KeyboardInjector {
             open(application)
             return true
         case let .shortcut(chord): return send(chord, edge: nil)
+        case let .hostCommand(command): return send(command)
         case .hardwareFn: return true
         }
+    }
+
+    @discardableResult
+    static func send(
+        _ command: HostCommand,
+        applicationURL: (String) -> URL? = {
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)
+        },
+        applicationOpener: ApplicationOpener = openApplication,
+        accessibilityTrusted: () -> Bool = { isAccessibilityTrusted },
+        targetKeyPoster: @escaping TargetKeyPoster = postKey,
+        globalKeyPoster: @escaping GlobalKeyPoster = { send($0, edge: nil) },
+        shortcutResolver: HostCommandShortcutResolver = resolveShortcut,
+        managedShortcutScheduler: @escaping ActionScheduler = scheduleManagedShortcut
+    ) -> Bool {
+        guard let fallback = shortcutResolver(command) else {
+            AppLogger.shared.write(
+                "HOST COMMAND unavailable id=\(command.identifier) reason=missing_shortcut"
+            )
+            return false
+        }
+        guard accessibilityTrusted() else { return false }
+        let application = command.targetApplication
+        guard let url = applicationURL(application.bundleIdentifier) else {
+            AppLogger.shared.write(
+                "HOST COMMAND unavailable id=\(command.identifier) bundle=\(application.bundleIdentifier)"
+            )
+            return true
+        }
+        applicationOpener(url, application) { processIdentifier, error in
+            if let error {
+                AppLogger.shared.write(
+                    "HOST COMMAND failed id=\(command.identifier) error=\(error.localizedDescription)"
+                )
+                return
+            }
+            guard let processIdentifier else {
+                AppLogger.shared.write(
+                    "HOST COMMAND failed id=\(command.identifier) reason=missing_process"
+                )
+                return
+            }
+            let postShortcut = {
+                let posted = command.isSystemGlobalShortcut
+                    ? globalKeyPoster(fallback)
+                    : targetKeyPoster(processIdentifier, fallback)
+                guard posted else {
+                    AppLogger.shared.write(
+                        "HOST COMMAND failed id=\(command.identifier) reason=event_creation"
+                    )
+                    return
+                }
+                AppLogger.shared.write(
+                    "HOST COMMAND id=\(command.identifier) fallback=\(fallback.displayName)"
+                )
+            }
+            if command.usesManagedKeyboardFallback {
+                managedShortcutScheduler(postShortcut)
+            } else {
+                postShortcut()
+            }
+        }
+        return true
+    }
+
+    private static func resolveShortcut(_ command: HostCommand) -> KeyChord? {
+        switch command {
+        case let .codex(codexCommand):
+            return CodexKeybindingStore.resolveOrInstall(codexCommand)
+        }
+    }
+
+    private static func scheduleManagedShortcut(_ action: @escaping () -> Void) {
+        focusQueue.asyncAfter(deadline: .now() + .milliseconds(500), execute: action)
     }
 
     private static func open(_ application: CustomApplication) {
@@ -644,6 +723,30 @@ enum KeyboardInjector {
         up.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
         down.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)
+    }
+
+    private static func postKey(to processIdentifier: pid_t, chord: KeyChord) -> Bool {
+        guard chord.isValid,
+              let source = CGEventSource(stateID: .hidSystemState),
+              let down = CGEvent(
+                  keyboardEventSource: source,
+                  virtualKey: CGKeyCode(chord.keyCode),
+                  keyDown: true
+              ),
+              let up = CGEvent(
+                  keyboardEventSource: source,
+                  virtualKey: CGKeyCode(chord.keyCode),
+                  keyDown: false
+              )
+        else { return false }
+        let flags = cgFlags(for: chord.modifiers)
+        down.flags = flags
+        up.flags = flags
+        down.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
+        up.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
+        down.postToPid(processIdentifier)
+        up.postToPid(processIdentifier)
+        return true
     }
 
     /// Posts a single real right-click (down + up) at the current mouse cursor

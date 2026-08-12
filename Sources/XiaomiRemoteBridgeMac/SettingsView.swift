@@ -561,7 +561,6 @@ struct SettingsView: View {
 
     private func mappingRow(_ button: RemoteButton) -> some View {
         let installedBundleIdentifiers = PresetApplication.installedBundleIdentifiers
-        let currentAction = settings.action(for: button)
         return HStack(spacing: 10) {
             Button {
                 selectedRemoteButton = button
@@ -594,18 +593,65 @@ struct SettingsView: View {
                     Button("硬件 Fn（默认语音）") { setBinding(.hardwareFn, for: button) }
                     Button("禁用") { setBinding(.preset(.disabled), for: button) }
                 } else {
-                    ForEach(ButtonAction.pickerActions(
-                        installedBundleIdentifiers: installedBundleIdentifiers,
-                        current: currentAction
-                    )) { action in
-                        let unavailable = action.presetApplication.map {
-                            !installedBundleIdentifiers.contains($0.bundleIdentifier)
-                        } ?? false
-                        Button(
-                            action.displayName + (unavailable ? "（未安装）" : "")
-                        ) { setBinding(.preset(action), for: button) }
+                    if installedBundleIdentifiers.contains(PresetApplication.codex.bundleIdentifier) {
+                        Menu("Codex 动作") {
+                            ForEach(CodexCommand.actionMenuSections, id: \.title) { section in
+                                Menu(section.title) {
+                                    ForEach(section.commands) { command in
+                                        Button(
+                                            command.displayName +
+                                                (command.usesManagedKeyboardFallback ? "（需重启）" : "")
+                                        ) {
+                                            setBinding(.hostCommand(.codex(command)), for: button)
+                                        }
+                                        .disabled(!command.isExternallyCallable)
+                                    }
+                                }
+                            }
+                        }
+                        Menu("Codex 快捷键") {
+                            ForEach(CodexCommand.shortcutMenuSections, id: \.title) { section in
+                                Menu(section.title) {
+                                    ForEach(section.commands) { command in
+                                        Button(
+                                            command.displayName +
+                                                (command.usesManagedKeyboardFallback
+                                                    ? "（需重启）"
+                                                    : (command.isExternallyCallable
+                                                        ? ""
+                                                        : "（不可配置）"))
+                                        ) {
+                                            setBinding(.hostCommand(.codex(command)), for: button)
+                                        }
+                                        .disabled(!command.isExternallyCallable)
+                                    }
+                                }
+                            }
+                        }
                     }
-                    Button("自定义打开应用…") { chooseApplication(for: button) }
+                    Divider()
+                    ForEach(ButtonAction.menuSections, id: \.title) { section in
+                        Menu(section.title) {
+                            ForEach(section.actions) { action in
+                                Button(action.displayName) {
+                                    setBinding(.preset(action), for: button)
+                                }
+                            }
+                        }
+                    }
+                    Divider()
+                    Menu("打开应用") {
+                        let codexInstalled = installedBundleIdentifiers.contains(
+                            PresetApplication.codex.bundleIdentifier
+                        )
+                        Button(
+                            ButtonAction.openCodex.displayName + (codexInstalled ? "" : "（未安装）")
+                        ) {
+                            setBinding(.preset(.openCodex), for: button)
+                        }
+                        .disabled(!codexInstalled)
+                        Button("自定义打开应用…") { chooseApplication(for: button) }
+                    }
                 }
                 Divider()
                 Button("录制自定义快捷键…") { recordingRemoteButton = button }

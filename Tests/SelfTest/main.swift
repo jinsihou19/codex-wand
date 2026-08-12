@@ -974,6 +974,47 @@ if let encoded = try? JSONEncoder().encode(customApplicationBinding),
     check(false, "custom application binding persists and does not repeat")
 }
 
+let codexCommandBinding = ButtonBinding.hostCommand(.codex(.toggleSidebar))
+if let encoded = try? JSONEncoder().encode(codexCommandBinding),
+   let decoded = try? JSONDecoder().decode(ButtonBinding.self, from: encoded) {
+    check(
+        decoded == codexCommandBinding &&
+            codexCommandBinding.displayName == "Codex：开关侧栏" &&
+            !codexCommandBinding.allowsRepeat &&
+            HostCommand.codex(.toggleSidebar).identifier == "toggleSidebar" &&
+            HostCommand.codex(.toggleSidebar).keyboardFallback == KeyChord(
+                keyCode: 11,
+                keyLabel: "B",
+                modifiers: [.command]
+            ),
+        "Codex semantic command binding persists with its targeted keyboard fallback"
+    )
+} else {
+    check(false, "Codex semantic command binding persists with its targeted keyboard fallback")
+}
+let codexActionCommands = CodexCommand.actionMenuSections.flatMap(\.commands)
+let codexShortcutCommands = CodexCommand.shortcutMenuSections.flatMap(\.commands)
+check(
+    CodexCommand.allCases.count == 103 &&
+        codexActionCommands.count == 31 &&
+        codexShortcutCommands.count == 72 &&
+        Set(codexActionCommands).isDisjoint(with: Set(codexShortcutCommands)) &&
+        Set(codexActionCommands + codexShortcutCommands) == Set(CodexCommand.allCases) &&
+        CodexCommand.allCases.filter(\.isExternallyCallable).count == 101 &&
+        codexShortcutCommands.filter(\.isExternallyCallable).count == 70 &&
+        CodexCommand.allCases.filter(\.usesManagedKeyboardFallback).count == 47 &&
+        Set(CodexCommand.allCases.compactMap(\.managedKeyboardFallback)).count == 47 &&
+        Set(CodexCommand.allCases.filter { !$0.isExternallyCallable }) ==
+            Set([.captureAppshot, .codexMicroSettings]),
+    "Codex actions and 72 additional shortcuts are complete, separate, and callable when configurable"
+)
+check(
+    ButtonAction.menuSections.flatMap(\.actions).count ==
+        ButtonAction.allCases.filter { $0.presetApplication == nil }.count &&
+        ButtonAction.openCodex.displayName == "打开并聚焦 Codex",
+    "non-application actions are grouped and Codex has a dedicated focus action"
+)
+
 let customChord = KeyChord(
     keyCode: 35,
     keyLabel: "P",
