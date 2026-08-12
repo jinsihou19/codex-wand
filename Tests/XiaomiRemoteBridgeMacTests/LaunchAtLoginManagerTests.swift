@@ -7,11 +7,11 @@ struct LaunchAtLoginManagerTests {
     @Test func onlyInstalledApplicationLocationsCanRegister() {
         let home = URL(fileURLWithPath: "/private/tmp/ovb-test-home")
         #expect(LaunchAtLoginManager.isInstalledApplicationBundle(
-            URL(fileURLWithPath: "/Applications/Open Voice Bridge.app"),
+            URL(fileURLWithPath: "/Applications/Codex 魔杖.app"),
             homeDirectory: home
         ))
         #expect(!LaunchAtLoginManager.isInstalledApplicationBundle(
-            URL(fileURLWithPath: "/tmp/dist/Open Voice Bridge.app"),
+            URL(fileURLWithPath: "/tmp/dist/Codex 魔杖.app"),
             homeDirectory: home
         ))
     }
@@ -22,7 +22,7 @@ struct LaunchAtLoginManagerTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let home = root.appendingPathComponent("home", isDirectory: true)
         let dist = root.appendingPathComponent("dist", isDirectory: true)
-        let app = dist.appendingPathComponent("Open Voice Bridge.app", isDirectory: true)
+        let app = dist.appendingPathComponent("Codex 魔杖.app", isDirectory: true)
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(
@@ -33,18 +33,18 @@ struct LaunchAtLoginManagerTests {
         #expect(!LaunchAtLoginManager.isInstalledApplicationBundle(
             home
                 .appendingPathComponent("Applications", isDirectory: true)
-                .appendingPathComponent("Open Voice Bridge.app", isDirectory: true),
+                .appendingPathComponent("Codex 魔杖.app", isDirectory: true),
             homeDirectory: home
         ))
     }
 
     @Test func legacyAgentUsesBundleIdentityAndAquaSession() throws {
-        let bundleIdentifier = "com.example.OpenVoiceBridge"
+        let bundleIdentifier = "com.example.CodexWand"
         let propertyList = LaunchAtLoginManager.legacyLaunchAgentPropertyList(
             bundleIdentifier: bundleIdentifier
         )
 
-        #expect(propertyList["Label"] as? String == "com.example.OpenVoiceBridge.LaunchAtLogin")
+        #expect(propertyList["Label"] as? String == "com.example.CodexWand.LaunchAtLogin")
         #expect(propertyList["LimitLoadToSessionType"] as? String == "Aqua")
         #expect(propertyList["RunAtLoad"] as? Bool == true)
         #expect(propertyList["ProgramArguments"] as? [String] == [

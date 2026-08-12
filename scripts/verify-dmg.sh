@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="${0:A:h:h}"
 OUTPUT_DIR="$ROOT/dist"
-DISPLAY_NAME="小米遥控器桥接"
+DISPLAY_NAME="Codex 魔杖"
 EXPECTED_RELEASE_TEAM_ID="T486HD59BP"
 VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$ROOT/Resources/Info.plist")"
 BUILD="$(plutil -extract CFBundleVersion raw -o - "$ROOT/Resources/Info.plist")"
@@ -38,9 +38,9 @@ if [[ -z "$DMG" ]]; then
   fi
 fi
 CHECKSUM="$DMG.sha256"
-SOURCE_ROOT="open-voice-bridge-$VERSION-source"
+SOURCE_ROOT="codex-wand-$VERSION-source"
 SOURCE_ARCHIVE="$DISPLAY_NAME-$VERSION-对应源码.zip"
-VERIFY_ROOT="$(mktemp -d /private/tmp/xrbm-dmg-verify.XXXXXX)"
+VERIFY_ROOT="$(mktemp -d /private/tmp/codex-wand-dmg-verify.XXXXXX)"
 MOUNT_POINT="$VERIFY_ROOT/mount"
 SOURCE_EXTRACT="$VERIFY_ROOT/source"
 ZIP_LIST="$VERIFY_ROOT/zip-entries.txt"
@@ -53,7 +53,7 @@ cleanup() {
     hdiutil detach "$MOUNT_POINT" -quiet || true
   fi
   case "$VERIFY_ROOT" in
-    /private/tmp/xrbm-dmg-verify.*) rm -rf -- "$VERIFY_ROOT" ;;
+    /private/tmp/codex-wand-dmg-verify.*) rm -rf -- "$VERIFY_ROOT" ;;
     *) print -u2 "refusing to clean unexpected verification path: $VERIFY_ROOT" ;;
   esac
 }
@@ -94,6 +94,7 @@ SOURCE_ZIP="$MOUNT_POINT/$SOURCE_ARCHIVE"
 test -L "$MOUNT_POINT/Applications"
 test "$(readlink "$MOUNT_POINT/Applications")" = "/Applications"
 test -f "$GUIDE"
+test -f "$MOUNT_POINT/UPSTREAM.md"
 test -f "$SOURCE_ZIP"
 APP_VERIFY_ARGS=(--universal)
 if [[ "$REQUIRE_DEVELOPER_ID" -eq 1 ]]; then
@@ -155,7 +156,8 @@ for required in \
   "$SOURCE_ROOT/docs/ARCHITECTURE.md" \
   "$SOURCE_ROOT/docs/ADDING_A_DEVICE.md" \
   "$SOURCE_ROOT/release-notes/v$VERSION.md" \
-  "$SOURCE_ROOT/LICENSE"; do
+  "$SOURCE_ROOT/LICENSE" \
+  "$SOURCE_ROOT/UPSTREAM.md"; do
   rg -qx "$required" "$ZIP_LIST"
 done
 
@@ -197,6 +199,7 @@ if rg -a -q '/Users/[^/[:space:]]+|/tmp/remote-bridge|AA:BB:CC:DD:EE:FF' \
   "$SOURCE_EXTRACT/$SOURCE_ROOT/README.md" \
   "$SOURCE_EXTRACT/$SOURCE_ROOT/LICENSE" \
   "$SOURCE_EXTRACT/$SOURCE_ROOT/COPYRIGHT" \
+  "$SOURCE_EXTRACT/$SOURCE_ROOT/UPSTREAM.md" \
   "$SOURCE_EXTRACT/$SOURCE_ROOT/THIRD_PARTY_NOTICES.md"; then
   print -u2 "source archive contains a forbidden local path or example device address"
   exit 1

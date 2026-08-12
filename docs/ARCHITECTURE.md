@@ -1,6 +1,6 @@
-# Open Voice Bridge 架构
+# Codex Wand 架构
 
-Open Voice Bridge（开放语音桥）面向两类外设：
+Codex Wand（Codex 魔杖）面向两类外设：
 
 1. 自带按键和私有语音协议的语音遥控器，例如 Xiaomi RC003；
 2. 以系统音频设备、USB 接收器或厂商无线链路出现的无线麦克风，例如 DJI Mic 系列。
@@ -132,7 +132,7 @@ apps/<platform>/
 
 ## 兼容原则
 
-- 总项目改名不等于立即修改已发布应用名或 Bundle ID；权限身份变化必须单独验收。
-- 历史 `v0.2.0` 继续代表 Xiaomi RC003 macOS 测试版。
+- 应用名、Bundle ID、签名身份和更新源共同构成发布身份，修改时必须一起验收。
+- Codex 魔杖从 `v0.1.0` 开始发布；上游版本历史记录在 `UPSTREAM.md`。
 - 新设备必须单独标注 `research / planned / implemented / unsupported`。
 - 新平台必须完成自身权限、安装、音频和真机门，不能继承 macOS PASS。

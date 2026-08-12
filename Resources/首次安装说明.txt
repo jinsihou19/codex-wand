@@ -1,17 +1,17 @@
-小米遥控器桥接 / Open Voice Bridge
+Codex 魔杖 / Codex Wand
 ========================================
 
 重要说明
 --------
 
 这是 Universal 应用，支持 Apple Silicon 和 Intel，最低部署目标为 macOS 11 Big Sur。
-v0.3.7 起的正式 DMG 使用 Apple Developer ID Application 签名并经过 Apple 公证；v0.3.9 起同时强制校验 Mac Fn 本机麦克风所需的音频输入能力；v0.4.0 起支持安全的应用内更新。旧版测试包可能仍为 ad-hoc/未公证。请优先从项目官方 GitHub Releases 下载。
+正式 DMG 使用 Apple Developer ID Application 签名并经过 Apple 公证，同时强制校验 Mac Fn 本机麦克风所需的音频输入能力并支持安全的应用内更新。请优先从项目官方 GitHub Releases 下载。
 macOS 11 部署目标已经双架构编译校验，但尚未在真实 macOS 11 机器上运行验收。
 
 首次安装
 --------
 
-1. 把“小米遥控器桥接.app”拖到旁边的 Applications。
+1. 把“Codex 魔杖.app”拖到旁边的 Applications。
 2. 在“应用程序”中双击应用。正式签名与公证包应可直接打开。
 3. 如果系统仍然阻止打开，先确认下载来源和 Release 校验和；历史未公证包才需要在“隐私与安全性”中手动允许。
 4. 按提示允许蓝牙。启用自定义按键映射时，还需要允许“输入监控”和“辅助功能”，然后完全退出并重新打开应用。
@@ -20,20 +20,20 @@ macOS 11 部署目标已经双架构编译校验，但尚未在真实 macOS 11 �
 应用内更新
 ----------
 
-v0.3.9 及更早版本没有更新器，需要手动安装 v0.4.0 一次。以后可从菜单栏“检查更新…”或“设置 → 连接 → 应用”检查。应用默认每天最多检查一次，发现新版本后由你确认安装，不会静默更新，也不会上传语音、设备信息或系统画像。
+0.1.0 是 Codex 魔杖的首个公开版本。以后可从菜单栏“检查更新…”或“设置 → 连接 → 应用”检查。应用默认每天最多检查一次，发现新版本后由你确认安装，不会静默更新，也不会上传语音、设备信息或系统画像。
 
-从历史测试包升级后，如果系统权限开关看似开启但应用仍显示未授权，请先完全退出应用，再在“终端”运行以下三条命令，只重置本应用的旧签名授权记录：
+如果从本机测试包换成正式包后权限开关看似开启但应用仍显示未授权，请先完全退出应用，再在“终端”运行以下三条命令，只重置本应用的签名授权记录：
 
-    tccutil reset ListenEvent com.kingwell.XiaomiRemoteBridgeMac
-    tccutil reset Accessibility com.kingwell.XiaomiRemoteBridgeMac
-    tccutil reset Microphone com.kingwell.XiaomiRemoteBridgeMac
+    tccutil reset ListenEvent com.jinsihou.CodexWand
+    tccutil reset Accessibility com.jinsihou.CodexWand
+    tccutil reset Microphone com.jinsihou.CodexWand
 
 重新打开应用后，在“权限”页按提示逐项授权。无需重置其他应用的权限。
 
 重新打开设置
 --------------
 
-应用同时提供菜单栏和 Dock 入口。菜单栏图标暂时看不到时，点击 Dock 中的 Open Voice Bridge 图标即可重新打开设置；不会启动第二个实例。
+应用同时提供菜单栏和 Dock 入口。菜单栏图标暂时看不到时，点击 Dock 中的 Codex 魔杖图标即可重新打开设置；不会启动第二个实例。
 
 遥控器配对
 ----------
@@ -64,7 +64,7 @@ v0.3.9 及更早版本没有更新器，需要手动安装 v0.4.0 一次。以�
 卸载
 ----
 
-退出应用后删除“应用程序/小米遥控器桥接.app”。如需移除权限记录，可在系统“输入监控”和“辅助功能”中删除对应条目。
+退出应用后删除“应用程序/Codex 魔杖.app”。如需移除权限记录，可在系统“输入监控”和“辅助功能”中删除对应条目。
 
 源码与许可
 ----------

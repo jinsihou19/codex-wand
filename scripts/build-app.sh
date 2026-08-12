@@ -5,7 +5,7 @@ ROOT="${0:A:h:h}"
 CONFIGURATION="${CONFIGURATION:-release}"
 DEPLOYMENT_TARGET="${OVB_MACOS_DEPLOYMENT_TARGET:-11.0}"
 APP_NAME="XiaomiRemoteBridgeMac"
-DISPLAY_NAME="小米遥控器桥接"
+DISPLAY_NAME="Codex 魔杖"
 OUTPUT_DIR="$ROOT/dist"
 APP_DIR="$OUTPUT_DIR/$DISPLAY_NAME.app"
 ENTITLEMENTS="$ROOT/Resources/XiaomiRemoteBridgeMac.entitlements"
@@ -114,14 +114,25 @@ ditto --norsrc --noextattr --noqtn --noacl \
 ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/COPYRIGHT" "$APP_DIR/Contents/Resources/COPYRIGHT"
 ditto --norsrc --noextattr --noqtn --noacl \
+  "$ROOT/UPSTREAM.md" "$APP_DIR/Contents/Resources/UPSTREAM.md"
+ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/Resources/RC003-remote-photo.png" \
   "$APP_DIR/Contents/Resources/RC003-remote-photo.png"
 ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/Resources/ARN9-remote-photo.png" \
   "$APP_DIR/Contents/Resources/ARN9-remote-photo.png"
 ditto --norsrc --noextattr --noqtn --noacl \
-  "$ROOT/Resources/OpenVoiceBridge.icns" \
-  "$APP_DIR/Contents/Resources/OpenVoiceBridge.icns"
+  "$ROOT/Resources/CodexWand.icns" \
+  "$APP_DIR/Contents/Resources/CodexWand.icns"
+for status_icon in \
+  StatusIconTemplate.png \
+  StatusIconTemplate@2x.png \
+  StatusIconActiveTemplate.png \
+  StatusIconActiveTemplate@2x.png; do
+  ditto --norsrc --noextattr --noqtn --noacl \
+    "$ROOT/Resources/$status_icon" \
+    "$APP_DIR/Contents/Resources/$status_icon"
+done
 ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/device-profiles" \
   "$APP_DIR/Contents/Resources/device-profiles"

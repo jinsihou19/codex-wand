@@ -67,7 +67,7 @@ enum KeyboardInjector {
     static let syntheticEventMarker: Int64 = 0x5849_414F
     private static let focusRequests = ApplicationFocusRequestGate()
     private static let focusQueue = DispatchQueue(
-        label: "XiaomiRemoteBridge.application-focus",
+        label: "CodexWand.application-focus",
         qos: .userInitiated
     )
     static let accessibilityChildAttributes = [

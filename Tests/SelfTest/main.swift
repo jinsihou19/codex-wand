@@ -41,7 +41,7 @@ private func catalogFixture(id: String, status: String = "implemented") -> Strin
 }
 
 check(
-    UpdatePolicy.feedURLString == "https://raw.githubusercontent.com/nijez/open-voice-bridge/main/appcast.xml" &&
+    UpdatePolicy.feedURLString == "https://raw.githubusercontent.com/jinsihou19/codex-wand/main/appcast.xml" &&
         UpdatePolicy.scheduledCheckInterval == 86_400 &&
         !UpdatePolicy.allowsAutomaticInstallation,
     "update policy pins the official feed, daily interval, and user-confirmed installation"
@@ -808,16 +808,16 @@ if let defaults = UserDefaults(suiteName: suiteName) {
 }
 
 let legacyLoginItem = LaunchAtLoginManager.legacyLaunchAgentPropertyList(
-    bundleIdentifier: "com.example.OpenVoiceBridge"
+    bundleIdentifier: "com.example.CodexWand"
 )
 check(
-    legacyLoginItem["Label"] as? String == "com.example.OpenVoiceBridge.LaunchAtLogin" &&
+    legacyLoginItem["Label"] as? String == "com.example.CodexWand.LaunchAtLogin" &&
         legacyLoginItem["LimitLoadToSessionType"] as? String == "Aqua" &&
         legacyLoginItem["RunAtLoad"] as? Bool == true &&
         legacyLoginItem["ProgramArguments"] as? [String] == [
             "/usr/bin/open",
             "-b",
-            "com.example.OpenVoiceBridge",
+            "com.example.CodexWand",
         ] &&
         (try? PropertyListSerialization.data(
             fromPropertyList: legacyLoginItem,
@@ -829,15 +829,15 @@ check(
 
 check(
     LaunchAtLoginManager.isInstalledApplicationBundle(
-        URL(fileURLWithPath: "/Applications/Open Voice Bridge.app"),
+        URL(fileURLWithPath: "/Applications/Codex 魔杖.app"),
         homeDirectory: URL(fileURLWithPath: "/private/tmp/ovb-test-home")
     ) &&
         LaunchAtLoginManager.isInstalledApplicationBundle(
-            URL(fileURLWithPath: "/private/tmp/ovb-test-home/Applications/Open Voice Bridge.app"),
+            URL(fileURLWithPath: "/private/tmp/ovb-test-home/Applications/Codex 魔杖.app"),
             homeDirectory: URL(fileURLWithPath: "/private/tmp/ovb-test-home")
         ) &&
         !LaunchAtLoginManager.isInstalledApplicationBundle(
-            URL(fileURLWithPath: "/tmp/dist/Open Voice Bridge.app"),
+            URL(fileURLWithPath: "/tmp/dist/Codex 魔杖.app"),
             homeDirectory: URL(fileURLWithPath: "/private/tmp/ovb-test-home")
         ),
     "login registration accepts installed app locations and rejects dist builds"
@@ -847,7 +847,7 @@ let symlinkTestRoot = FileManager.default.temporaryDirectory
     .appendingPathComponent("OVBLoginSymlink-\(UUID().uuidString)", isDirectory: true)
 let symlinkHome = symlinkTestRoot.appendingPathComponent("home", isDirectory: true)
 let externalDist = symlinkTestRoot.appendingPathComponent("dist", isDirectory: true)
-let externalApp = externalDist.appendingPathComponent("Open Voice Bridge.app", isDirectory: true)
+let externalApp = externalDist.appendingPathComponent("Codex 魔杖.app", isDirectory: true)
 try? FileManager.default.createDirectory(at: symlinkHome, withIntermediateDirectories: true)
 try? FileManager.default.createDirectory(at: externalApp, withIntermediateDirectories: true)
 try? FileManager.default.createSymbolicLink(
@@ -858,7 +858,7 @@ check(
     !LaunchAtLoginManager.isInstalledApplicationBundle(
         symlinkHome
             .appendingPathComponent("Applications", isDirectory: true)
-            .appendingPathComponent("Open Voice Bridge.app", isDirectory: true),
+            .appendingPathComponent("Codex 魔杖.app", isDirectory: true),
         homeDirectory: symlinkHome
     ),
     "login registration rejects an Applications symlink that resolves to dist"
@@ -869,7 +869,7 @@ let loginTestDirectory = FileManager.default.temporaryDirectory
     .appendingPathComponent("OVBLoginSelfTest-\(UUID().uuidString)", isDirectory: true)
 let loginTestPlist = loginTestDirectory.appendingPathComponent("login.plist")
 let failingBootstrapBackend = LegacyLaunchAgentBackend(
-    bundleIdentifier: "com.example.OpenVoiceBridge",
+    bundleIdentifier: "com.example.CodexWand",
     propertyListURL: loginTestPlist,
     userID: 501,
     fileManager: .default,
@@ -889,7 +889,7 @@ try? FileManager.default.createDirectory(
 )
 try? Data("stale".utf8).write(to: loginTestPlist)
 let failingCleanupBackend = LegacyLaunchAgentBackend(
-    bundleIdentifier: "com.example.OpenVoiceBridge",
+    bundleIdentifier: "com.example.CodexWand",
     propertyListURL: loginTestPlist,
     userID: 501,
     fileManager: .default,
@@ -908,8 +908,8 @@ check(
 try? FileManager.default.removeItem(at: loginTestDirectory)
 
 let legacyConflictManager = LaunchAtLoginManager(
-    bundleIdentifier: "com.example.OpenVoiceBridge",
-    bundleURL: URL(fileURLWithPath: "/Applications/Open Voice Bridge.app"),
+    bundleIdentifier: "com.example.CodexWand",
+    bundleURL: URL(fileURLWithPath: "/Applications/Codex 魔杖.app"),
     fileManager: .default,
     userID: 501,
     launchctlRunner: { arguments in arguments.first == "print" }

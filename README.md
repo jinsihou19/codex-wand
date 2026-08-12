@@ -1,6 +1,6 @@
-# Open Voice Bridge · 开放语音桥
+# Codex Wand · Codex 魔杖
 
-Open Voice Bridge 是一个面向无线麦克风、语音遥控器和其他语音/按键外设的跨设备、跨传输、跨平台桥接框架。
+Codex Wand 是一个面向无线麦克风、语音遥控器和其他语音/按键外设的跨设备、跨传输、跨平台桥接框架。
 
 它把问题拆成六层：设备身份与能力、传输、设备协议、音频图、动作映射和平台后端。一个设备可以组合 BLE GATT、Bluetooth HID、USB 数字音频或系统音频输入；macOS、Windows、Linux 分别实现自己的权限与 I/O 后端。
 
@@ -35,7 +35,7 @@ Profile 只记录可核对的事实与状态，不是驱动。只有代码、自
 
 ## 第一个适配器：Xiaomi RC003 for macOS
 
-现有 `XiaomiRemoteBridgeMac` target、应用显示名和 Bundle ID 暂时保留，避免总项目改名导致已安装用户重新授予蓝牙、输入监控和辅助功能权限。当前版本为 v0.4.0，包含 Mac 物理 Fn 麦克风兼容、真正鼠标右键、语音键双击暂停/恢复、所有实体键的自定义快捷键录制、Developer ID 正式签名与 Apple 公证发行链，以及基于 Sparkle 2 的应用内更新。更新包同时使用 EdDSA 与 Developer ID 校验；发现新版本后由用户确认安装，不静默安装，也不发送系统画像。
+Codex 魔杖首个公开版本为 `0.1.0`，Bundle ID 是 `com.jinsihou.CodexWand`。内部 Swift target 暂时沿用 `XiaomiRemoteBridgeMac`，它只是构建标识，不影响应用名称或产品身份。应用包含 Mac 物理 Fn 麦克风兼容、真正鼠标右键、语音键双击暂停/恢复、所有实体键的自定义快捷键录制、Developer ID 签名与 Apple 公证发行链，以及基于 Sparkle 2 的应用内更新。
 
 当前功能：
 
@@ -58,12 +58,12 @@ Profile 只记录可核对的事实与状态，不是驱动。只有代码、自
 | 恢复桥接 | 再次快速双击麦克风键，或在菜单栏/设置中点“启用桥接” | 恢复按键与语音；退出重开应用也会默认恢复启用 |
 | 修改普通按键 | 菜单栏 →“打开设置…”→“按键” | 点击实物图按键，再从右侧选择动作，自动保存 |
 | 重启后自动运行 | 设置 →“连接”→“登录时自动启动” | 默认开启；macOS 13+ 通过系统登录项管理，macOS 11/12 使用用户级 LaunchAgent |
-| 菜单栏图标暂时看不到 | 点击 Dock 中的 Open Voice Bridge 图标 | 直接重新显示设置窗口，不启动第二个实例 |
+| 菜单栏图标暂时看不到 | 点击 Dock 中的 Codex Wand 图标 | 直接重新显示设置窗口，不启动第二个实例 |
 | 让 Mac 键盘 Fn 使用本机麦克风 | 设置 →“连接”→“Mac 键盘 Fn” | 新安装默认开启；需要麦克风和输入监控权限，可随时关闭 |
 
 双击麦克风键只是暂停/恢复**本应用桥接**，不会关闭遥控器实体电源、不会断开蓝牙，也不会取消配对。单击、正常长按和慢速双击不会切换状态。若误触暂停，可再次双击、使用显式“启用桥接”按钮，或退出并重开应用。
 
-应用同时提供菜单栏和 Dock 入口。菜单栏可用空间不足时，macOS 可能暂时不显示部分第三方图标，应用无法改变系统排序；点击 Dock 中的 Open Voice Bridge 图标即可重新显示设置窗口。
+应用同时提供菜单栏和 Dock 入口。菜单栏可用空间不足时，macOS 可能暂时不显示部分第三方图标，应用无法改变系统排序；点击 Dock 中的 Codex Wand 图标即可重新显示设置窗口。
 
 “登录时自动启动”默认开启，可在“设置 → 连接 → 应用”中关闭。macOS 13 及以上若显示“需在系统登录项中允许”，点击界面里的按钮后，在“系统设置 → 通用 → 登录项与扩展”中允许本应用。
 
@@ -122,16 +122,16 @@ ARN9 普通款使用同一语音/Fn 行为和同一套默认动作，但映射�
 
 #### 2. 下载并安装应用
 
-1. 从项目 [Releases](https://github.com/nijez/open-voice-bridge/releases) 下载最新的 macOS DMG；
-2. 打开 DMG，把“小米遥控器桥接.app”拖到旁边的 `Applications`；
-3. 进入“应用程序”，按住 Control 单击“小米遥控器桥接”，选择“打开”；
+1. 从项目 [Releases](https://github.com/jinsihou19/codex-wand/releases) 下载最新的 macOS DMG；
+2. 打开 DMG，把“Codex 魔杖.app”拖到旁边的 `Applications`；
+3. 进入“应用程序”，按住 Control 单击“Codex 魔杖”，选择“打开”；
 4. 如果系统仍然拦截：
    - macOS 13 或以上：进入“系统设置 → 隐私与安全性”，在安全性提示处选择“仍要打开”；
    - macOS 11/12：进入“系统偏好设置 → 安全性与隐私 → 通用”，选择“仍要打开”。
 
-v0.3.7 起的 macOS 正式包使用 Apple Developer ID Application 同时签署 App 本体和 DMG 容器，启用 hardened runtime、安全时间戳并装订 Apple 公证 ticket。v0.3.6 及更早公开测试包仍是 ad-hoc/未公证历史产物。只应从本项目 Release 或你信任的分享者处取安装包。维护者的本地开发构建会自动使用钥匙串中的 Apple Development 身份，不再回退到 ad-hoc 签名；只有显式 `--release-sign` 构建并通过公证验证的 DMG 才是正式发行包。
+正式包使用 Apple Developer ID Application 同时签署 App 本体和 DMG 容器，启用 hardened runtime、安全时间戳并装订 Apple 公证 ticket。只应从本项目 Release 或你信任的分享者处取安装包。维护者的本地开发构建使用钥匙串中的 Apple Development 身份；只有显式 `--release-sign` 构建并通过公证验证的 DMG 才是正式发行包。
 
-v0.4.0 是首个带应用内更新的版本。由于 v0.3.9 及更早版本没有更新器，需要手动安装 v0.4.0 一次；以后可从菜单栏“检查更新…”或“设置 → 连接 → 应用”检查。默认每天最多自动检查一次，发现更新会显示版本和说明并等待确认，不会静默安装。可随时关闭“自动检查更新”；更新检查不上传语音、设备信息或系统画像。
+`0.1.0` 是 Codex 魔杖的首个公开版本。以后可从菜单栏“检查更新…”或“设置 → 连接 → 应用”检查更新。默认每天最多自动检查一次，发现更新会显示版本和说明并等待确认，不会静默安装。可随时关闭“自动检查更新”；更新检查不上传语音、设备信息或系统画像。
 
 #### 3. 让遥控器进入配对状态
 
@@ -147,9 +147,9 @@ v0.4.0 是首个带应用内更新的版本。由于 v0.3.9 及更早版本没�
 - macOS 13 或以上：“系统设置 → 隐私与安全性 → 输入监控 / 辅助功能”；
 - macOS 11/12：“系统偏好设置 → 安全性与隐私 → 隐私 → 输入监控 / 辅助功能”。
 
-在两个列表中都打开“小米遥控器桥接”。如果列表里没有应用，先回到应用的“权限”页面重新点击“请求权限”，或使用列表下方的 `+` 手动加入 `/Applications/小米遥控器桥接.app`。完成后从菜单栏选择“退出”，再从“应用程序”重新打开一次。
+在两个列表中都打开“Codex 魔杖”。如果列表里没有应用，先回到应用的“权限”页面重新点击“请求权限”，或使用列表下方的 `+` 手动加入 `/Applications/Codex 魔杖.app`。完成后从菜单栏选择“退出”，再从“应用程序”重新打开一次。
 
-> **首次从 ad-hoc/本机测试包升级到 Developer ID 正式包时，权限开关可能看似开启但新版本仍显示无权限。** 这是 macOS 仍保留旧签名身份的 TCC 记录造成的。若关闭、删除再重新添加仍无效，请完全退出应用，在“终端”依次运行 `tccutil reset ListenEvent com.kingwell.XiaomiRemoteBridgeMac`、`tccutil reset Accessibility com.kingwell.XiaomiRemoteBridgeMac` 和 `tccutil reset Microphone com.kingwell.XiaomiRemoteBridgeMac`，再重新打开应用并按“权限”页提示逐项授权。这些命令只清除本应用对应权限，不会修改其他应用。v0.3.9 已修复正式签名包漏签音频输入能力的问题；从正式包开始，后续版本保持同一 Developer ID 身份，不再因 ad-hoc 哈希变化而每次换身份。
+> **从本机测试包换成 Developer ID 正式包时，权限开关可能看似开启但应用仍显示无权限。** 若关闭、删除再重新添加仍无效，请完全退出应用，在“终端”依次运行 `tccutil reset ListenEvent com.jinsihou.CodexWand`、`tccutil reset Accessibility com.jinsihou.CodexWand` 和 `tccutil reset Microphone com.jinsihou.CodexWand`，再重新打开应用并按“权限”页提示逐项授权。这些命令只清除本应用对应权限，不会修改其他应用。
 
 #### 5. 配置 BlackHole 语音链路
 
@@ -202,8 +202,8 @@ RC003 的语音是通过 ATVV 把**遥控器**麦克风写入 BlackHole 的；�
 ### 常见问题
 
 - **应用打不开**：使用 Control 单击“打开”；仍被拦截时，到对应系统版本的“安全性”页面选择“仍要打开”。
-- **权限列表里没有应用**：先在应用“权限”页面点击“请求权限”；仍未出现时，用权限列表下方的 `+` 加入 `/Applications/小米遥控器桥接.app`，然后完全退出并重新打开。
-- **权限开关已经打开，应用仍提示未授权**：先确认已覆盖安装 v0.3.9 或更高版本并完全退出应用。然后在“终端”仅重置本应用的三项旧签名记录：`tccutil reset ListenEvent com.kingwell.XiaomiRemoteBridgeMac`、`tccutil reset Accessibility com.kingwell.XiaomiRemoteBridgeMac`、`tccutil reset Microphone com.kingwell.XiaomiRemoteBridgeMac`。重新打开后到应用“权限”页逐项点击请求；麦克风重置后会暂时从系统列表消失，应用重新发起请求并获准后才会再次出现。
+- **权限列表里没有应用**：先在应用“权限”页面点击“请求权限”；仍未出现时，用权限列表下方的 `+` 加入 `/Applications/Codex 魔杖.app`，然后完全退出并重新打开。
+- **权限开关已经打开，应用仍提示未授权**：完全退出应用，然后在“终端”仅重置本应用的三项签名记录：`tccutil reset ListenEvent com.jinsihou.CodexWand`、`tccutil reset Accessibility com.jinsihou.CodexWand`、`tccutil reset Microphone com.jinsihou.CodexWand`。重新打开后到应用“权限”页逐项点击请求；麦克风重置后会暂时从系统列表消失，应用重新发起请求并获准后才会再次出现。
 - **遥控器按键有效但语音没有声音**：确认应用“语音输出”和目标输入法“麦克风”都选择了同一个 `BlackHole 2ch`，不要只选择 MacBook 自带麦克风。
 - **诊断里的 PCM 与输出电平均跳动，但仍没有文字**：这说明遥控器音频已到本应用，且应用已向所选设备提交；“播放节点已完成到输出节点”也只说明本应用播放器完成。虚拟声卡的录音端是否被豆包、微信等第三方输入法选中、读取和提交文字，macOS 没有提供回执，界面会明确显示“状态未知”。
 - **豆包只显示绿色文字预览、只能复制**：先确认输入法已经取得当前可编辑输入框——松开按键、重新单击输入框确认光标已出现后再试。
@@ -231,21 +231,21 @@ RC003 的语音是通过 ATVV 把**遥控器**麦克风写入 BlackHole 的；�
 维护者的正式签名与公证流程：
 
 ```bash
-./scripts/store-notary-credentials.sh "OpenVoiceBridge Notary"
+./scripts/store-notary-credentials.sh "CodexWand Notary"
 OVB_CODESIGN_IDENTITY='Developer ID Application: <name> (<team-id>)' \
   ./scripts/build-app.sh --universal --release-sign
 ./scripts/notarize-update-app.sh \
-  --keychain-profile "OpenVoiceBridge Notary"
+  --keychain-profile "CodexWand Notary"
 OVB_CODESIGN_IDENTITY='Developer ID Application: <name> (<team-id>)' \
   ./scripts/build-dmg.sh --release-sign --use-existing-app
 ./scripts/notarize-dmg.sh \
-  --keychain-profile "OpenVoiceBridge Notary" \
-  "dist/小米遥控器桥接-<version>.dmg"
+  --keychain-profile "CodexWand Notary" \
+  "dist/Codex 魔杖-<version>.dmg"
 ```
 
 `store-notary-credentials.sh` 会交互式请求 Apple Account、Team ID 和 App 专用密码；密码只进入 macOS 钥匙串，不应写进脚本、环境变量、命令历史或仓库。
 
-Sparkle 的私有 EdDSA 更新密钥同样只保存在维护者登录钥匙串中，仓库只保存公开验证密钥。`prepare-sparkle-tools.sh` 只下载官方 2.9.2 工具包并验证固定 SHA-256；`notarize-update-app.sh` 在应用公证后生成更新 ZIP 和签名 appcast。修改已签名的 ZIP、发布说明或 appcast 后必须重新生成，不能手工补签。
+Sparkle 的私有 EdDSA 更新密钥以 `codex-wand-ed25519` 账户名保存在维护者登录钥匙串中，仓库只保存公开验证密钥。`prepare-sparkle-tools.sh` 只下载官方 2.9.2 工具包并验证固定 SHA-256；`notarize-update-app.sh` 在应用公证后生成更新 ZIP 和签名 appcast。修改已签名的 ZIP、发布说明或 appcast 后必须重新生成，不能手工补签。
 
 当前 macOS 11 部署目标已完成双架构编译与打包校验，但尚未在真实 macOS 11 机器上运行验收。
 
@@ -262,6 +262,6 @@ Sparkle 的私有 EdDSA 更新密钥同样只保存在维护者登录钥匙串�
 
 ## 来源与许可
 
-第一个 Xiaomi RC003 适配器的 ATVV UUID、握手、HID usage 与 IMA/DVI ADPCM 行为参考 GPL-3.0 项目 [xxb26553663-star/remote-bridge-hub](https://github.com/xxb26553663-star/remote-bridge-hub)，参考 revision `8a93f321ac71a602300c6cd77f7256fa4b63068e`。
+Codex Wand 基于 [Open Voice Bridge](https://github.com/nijez/open-voice-bridge) `v0.4.0`（commit `1796b14`）继续开发，完整说明见 [UPSTREAM.md](UPSTREAM.md)。第一个 Xiaomi RC003 适配器的 ATVV UUID、握手、HID usage 与 IMA/DVI ADPCM 行为参考 GPL-3.0 项目 [xxb26553663-star/remote-bridge-hub](https://github.com/xxb26553663-star/remote-bridge-hub)，参考 revision `8a93f321ac71a602300c6cd77f7256fa4b63068e`。
 
 本项目代码统一按 `GPL-3.0-only` 发布。参考项目的品牌与商业资产不包含在本项目中；RC003 图片和 Xiaomi 商标也不因代码许可证获得额外授权。修改与归属说明见 `COPYRIGHT` 和 `THIRD_PARTY_NOTICES.md`。

@@ -87,15 +87,11 @@ private final class XiaomiRemoteBridgeAppDelegate: NSObject, NSApplicationDelega
         // squareLength keeps the menu-bar footprint as small as macOS allows.
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            button.toolTip = "Open Voice Bridge"
-            if let image = NSImage(
-                systemSymbolName: "dot.radiowaves.left.and.right",
-                accessibilityDescription: "小米遥控器"
-            ) {
-                image.isTemplate = true
+            button.toolTip = "Codex Wand"
+            if let image = statusImage(isStreaming: false) {
                 button.image = image
             } else {
-                button.title = "小米遥控器"
+                button.title = "魔杖"
             }
         }
 
@@ -184,11 +180,11 @@ private final class XiaomiRemoteBridgeAppDelegate: NSObject, NSApplicationDelega
         switch request {
         case .inputMonitoring:
             alert.messageText = "按键映射需要重新开启“输入监控”"
-            alert.informativeText = "macOS 未授予输入监控。系统不允许应用自行开启此权限；请在系统设置中打开“小米遥控器桥接”。如果返回后仍显示同一项，不需要反复开关：完全退出并重新打开应用一次即可复检。"
+            alert.informativeText = "macOS 未授予输入监控。系统不允许应用自行开启此权限；请在系统设置中打开“Codex 魔杖”。如果返回后仍显示同一项，不需要反复开关：完全退出并重新打开应用一次即可复检。"
             alert.addButton(withTitle: "打开输入监控设置")
         case .accessibility:
             alert.messageText = "按键映射需要重新开启“辅助功能”"
-            alert.informativeText = "macOS 未授予辅助功能。系统不允许应用自行开启此权限；请在系统设置中打开“小米遥控器桥接”。完成后返回应用会自动重新连接按键映射。"
+            alert.informativeText = "macOS 未授予辅助功能。系统不允许应用自行开启此权限；请在系统设置中打开“Codex 魔杖”。完成后返回应用会自动重新连接按键映射。"
             alert.addButton(withTitle: "打开辅助功能设置")
         case .none:
             presentingHIDPermissionReminder = false
@@ -222,24 +218,21 @@ private final class XiaomiRemoteBridgeAppDelegate: NSObject, NSApplicationDelega
         bridgeToggleItem.title = model.bridgeEnabled ? "停用桥接" : "启用桥接"
         bridgeToggleItem.isHidden = !isRC003
         reconnectItem.isHidden = !isRC003
-        let symbol: String
-        if !isRC003 {
-            symbol = "mic"
-        } else if !model.bridgeEnabled {
-            symbol = "pause.circle"
-        } else if model.isStreaming {
-            symbol = "mic.fill"
-        } else {
-            symbol = "dot.radiowaves.left.and.right"
-        }
-        statusItem?.button?.image = NSImage(
-            systemSymbolName: symbol,
-            accessibilityDescription: isRC003
-                ? (model.bridgeEnabled
-                    ? (model.isStreaming ? "小米遥控器语音中" : "小米遥控器")
-                    : "小米遥控器桥接已停用")
-                : "DJI Mic 2 系统输入"
-        )
+        statusItem?.button?.image = statusImage(isStreaming: model.isStreaming)
+    }
+
+    private func statusImage(isStreaming: Bool) -> NSImage? {
+        let resourceName = isStreaming ? "StatusIconActiveTemplate" : "StatusIconTemplate"
+        let accessibilityDescription = isStreaming ? "Codex 魔杖语音中" : "Codex 魔杖"
+        let image = NSImage(named: NSImage.Name(resourceName))
+            ?? NSImage(
+                systemSymbolName: isStreaming ? "mic.fill" : "dot.radiowaves.left.and.right",
+                accessibilityDescription: accessibilityDescription
+            )
+        image?.isTemplate = true
+        image?.size = NSSize(width: 18, height: 18)
+        image?.accessibilityDescription = accessibilityDescription
+        return image
     }
 
     @objc private func reconnect() {
@@ -280,12 +273,12 @@ private final class XiaomiRemoteBridgeAppDelegate: NSObject, NSApplicationDelega
             backing: .buffered,
             defer: false
         )
-        window.title = "Open Voice Bridge"
+        window.title = "Codex Wand"
         window.contentViewController = hostingController
         window.delegate = self
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 800, height: 650)
-        window.setFrameAutosaveName("XiaomiRemoteBridgeSettings")
+        window.setFrameAutosaveName("CodexWandSettings")
         window.center()
         return NSWindowController(window: window)
     }

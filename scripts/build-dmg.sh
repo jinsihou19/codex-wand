@@ -3,12 +3,12 @@ set -euo pipefail
 
 ROOT="${0:A:h:h}"
 OUTPUT_DIR="$ROOT/dist"
-DISPLAY_NAME="小米遥控器桥接"
+DISPLAY_NAME="Codex 魔杖"
 APP_DIR="$OUTPUT_DIR/$DISPLAY_NAME.app"
 PLIST="$ROOT/Resources/Info.plist"
 VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$PLIST")"
 BUILD="$(plutil -extract CFBundleVersion raw -o - "$PLIST")"
-SOURCE_ROOT="open-voice-bridge-$VERSION-source"
+SOURCE_ROOT="codex-wand-$VERSION-source"
 SOURCE_ARCHIVE="$DISPLAY_NAME-$VERSION-对应源码.zip"
 EXPECTED_RELEASE_TEAM_ID="T486HD59BP"
 RELEASE_SIGN=0
@@ -67,9 +67,11 @@ ditto --norsrc --noextattr --noqtn --noacl \
 ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/COPYRIGHT" "$STAGING/COPYRIGHT"
 ditto --norsrc --noextattr --noqtn --noacl \
+  "$ROOT/UPSTREAM.md" "$STAGING/UPSTREAM.md"
+ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/THIRD_PARTY_NOTICES.md" "$STAGING/THIRD_PARTY_NOTICES.md"
 
-for item in Package.swift Sources Tests scripts Resources Vendor device-profiles specs release-notes README.md LICENSE COPYRIGHT THIRD_PARTY_NOTICES.md; do
+for item in Package.swift Sources Tests scripts Resources Vendor device-profiles specs release-notes README.md LICENSE COPYRIGHT UPSTREAM.md THIRD_PARTY_NOTICES.md; do
   ditto --norsrc --noextattr --noqtn --noacl \
     "$ROOT/$item" "$SOURCE_DIR/$item"
 done

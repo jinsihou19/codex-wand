@@ -2,16 +2,16 @@
 set -euo pipefail
 
 ROOT="${0:A:h:h}"
-DISPLAY_NAME="小米遥控器桥接"
+DISPLAY_NAME="Codex 魔杖"
 APP="$ROOT/dist/$DISPLAY_NAME.app"
 VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$ROOT/Resources/Info.plist")"
 BUILD="$(plutil -extract CFBundleVersion raw -o - "$ROOT/Resources/Info.plist")"
 PROFILE_NAME="${OVB_NOTARY_KEYCHAIN_PROFILE:-}"
-UPDATE_BASENAME="OpenVoiceBridge-macOS-$VERSION.zip"
+UPDATE_BASENAME="CodexWand-macOS-$VERSION.zip"
 UPDATE_ARCHIVE="$ROOT/dist/$UPDATE_BASENAME"
 RELEASE_NOTES="$ROOT/release-notes/v$VERSION.md"
-DOWNLOAD_PREFIX="https://github.com/nijez/open-voice-bridge/releases/download/v$VERSION/"
-SPARKLE_KEY_ACCOUNT="ed25519"
+DOWNLOAD_PREFIX="https://github.com/jinsihou19/codex-wand/releases/download/v$VERSION/"
+SPARKLE_KEY_ACCOUNT="codex-wand-ed25519"
 WORK_DIR="$(mktemp -d "$ROOT/dist/.update-work.XXXXXX")"
 
 cleanup() {
@@ -61,7 +61,7 @@ ditto -c -k --sequesterRsrc --keepParent --norsrc --noextattr --noqtn --noacl \
 APPCAST_DIR="$WORK_DIR/appcast"
 mkdir -p "$APPCAST_DIR"
 ditto --norsrc --noextattr --noqtn --noacl "$UPDATE_ARCHIVE" "$APPCAST_DIR/$UPDATE_BASENAME"
-ditto --norsrc --noextattr --noqtn --noacl "$RELEASE_NOTES" "$APPCAST_DIR/OpenVoiceBridge-macOS-$VERSION.md"
+ditto --norsrc --noextattr --noqtn --noacl "$RELEASE_NOTES" "$APPCAST_DIR/CodexWand-macOS-$VERSION.md"
 
 SPARKLE_TOOLS="$($ROOT/scripts/prepare-sparkle-tools.sh "$WORK_DIR/sparkle-tools")"
 EXPECTED_PUBLIC_KEY="$(plutil -extract SUPublicEDKey raw -o - "$ROOT/Resources/Info.plist")"

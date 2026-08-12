@@ -61,7 +61,7 @@
     {
       "platform": "linux",
       "status": "planned",
-      "notes": "No Open Voice Bridge Linux adapter has been implemented."
+      "notes": "No Codex Wand Linux adapter has been implemented."
     }
   ],
   "sources": [

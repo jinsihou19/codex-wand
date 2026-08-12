@@ -1,4 +1,4 @@
-# Open Voice Bridge 设备模块架构提案
+# Codex Wand 设备模块架构提案
 
 状态：REVISE（Claude Opus 4.8 对抗性审查后）
 任务：XRBM-038

@@ -81,6 +81,15 @@ done
 print "PASS Xiaomi BLE initialization fails closed until a supported model number is confirmed"
 
 APP_SOURCE="$ROOT/Sources/XiaomiRemoteBridgeMac/XiaomiRemoteBridgeMacApp.swift"
+for status_icon in \
+  StatusIconTemplate.png \
+  StatusIconTemplate@2x.png \
+  StatusIconActiveTemplate.png \
+  StatusIconActiveTemplate@2x.png; do
+  test -f "$ROOT/Resources/$status_icon"
+done
+rg -Fq 'NSImage(named: NSImage.Name(resourceName))' "$APP_SOURCE"
+rg -Fq 'image?.isTemplate = true' "$APP_SOURCE"
 if ! rg -q 'hostingController\.sizingOptions = \[\]' "$APP_SOURCE"; then
   print -u2 "FAIL settings host can feed SwiftUI preferred size back into the AppKit window"
   exit 1
@@ -94,17 +103,23 @@ fi
 print "PASS Settings window has one-way sizing and releases its hidden SwiftUI tree"
 
 INFO_PLIST="$ROOT/Resources/Info.plist"
+test "$(plutil -extract CFBundleDisplayName raw -o - "$INFO_PLIST")" = "Codex 魔杖"
+test "$(plutil -extract CFBundleName raw -o - "$INFO_PLIST")" = "CodexWand"
+test "$(plutil -extract CFBundleIdentifier raw -o - "$INFO_PLIST")" = \
+  "com.jinsihou.CodexWand"
+test "$(plutil -extract CFBundleShortVersionString raw -o - "$INFO_PLIST")" = "0.1.0"
+test "$(plutil -extract CFBundleVersion raw -o - "$INFO_PLIST")" = "1"
 test "$(plutil -extract SUFeedURL raw -o - "$INFO_PLIST")" = \
-  "https://raw.githubusercontent.com/nijez/open-voice-bridge/main/appcast.xml"
+  "https://raw.githubusercontent.com/jinsihou19/codex-wand/main/appcast.xml"
 test "$(plutil -extract SUPublicEDKey raw -o - "$INFO_PLIST")" = \
-  "gtTlOWJuW/zsBtP27uWp48WdHtdztj33zVGNdvJo40I="
+  "vRQ2t4CnWnEM19EJfLsWpD3IMfpsZr3WlvQ3eAydceg="
 test "$(plutil -extract SUEnableAutomaticChecks raw -o - "$INFO_PLIST")" = "true"
 test "$(plutil -extract SUScheduledCheckInterval raw -o - "$INFO_PLIST")" = "86400"
 test "$(plutil -extract SUAllowsAutomaticUpdates raw -o - "$INFO_PLIST")" = "false"
 test "$(plutil -extract SUEnableSystemProfiling raw -o - "$INFO_PLIST")" = "false"
 test "$(plutil -extract SURequireSignedFeed raw -o - "$INFO_PLIST")" = "true"
 test "$(plutil -extract SUVerifyUpdateBeforeExtraction raw -o - "$INFO_PLIST")" = "true"
-rg -Fq 'DOWNLOAD_PREFIX="https://github.com/nijez/open-voice-bridge/releases/download/v$VERSION/"' \
+rg -Fq 'DOWNLOAD_PREFIX="https://github.com/jinsihou19/codex-wand/releases/download/v$VERSION/"' \
   "$ROOT/scripts/notarize-update-app.sh"
 rg -Fq 'RELEASE_NOTES="$ROOT/release-notes/v$VERSION.md"' \
   "$ROOT/scripts/notarize-update-app.sh"

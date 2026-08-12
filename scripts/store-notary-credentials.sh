@@ -1,7 +1,7 @@
 #!/bin/zsh
 set -euo pipefail
 
-PROFILE_NAME="${1:-OpenVoiceBridge Notary}"
+PROFILE_NAME="${1:-CodexWand Notary}"
 
 if [[ -z "$PROFILE_NAME" || "$PROFILE_NAME" == *$'\n'* ]]; then
   print -u2 "invalid keychain profile name"

@@ -2,13 +2,13 @@
 set -euo pipefail
 
 ROOT="${0:A:h:h}"
-DISPLAY_NAME="小米遥控器桥接"
+DISPLAY_NAME="Codex 魔杖"
 VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$ROOT/Resources/Info.plist")"
 BUILD="$(plutil -extract CFBundleVersion raw -o - "$ROOT/Resources/Info.plist")"
-EXPECTED_ARCHIVE_NAME="OpenVoiceBridge-macOS-$VERSION.zip"
-EXPECTED_URL="https://github.com/nijez/open-voice-bridge/releases/download/v$VERSION/$EXPECTED_ARCHIVE_NAME"
+EXPECTED_ARCHIVE_NAME="CodexWand-macOS-$VERSION.zip"
+EXPECTED_URL="https://github.com/jinsihou19/codex-wand/releases/download/v$VERSION/$EXPECTED_ARCHIVE_NAME"
 EXPECTED_PUBLIC_KEY="$(plutil -extract SUPublicEDKey raw -o - "$ROOT/Resources/Info.plist")"
-KEY_ACCOUNT="ed25519"
+KEY_ACCOUNT="codex-wand-ed25519"
 REQUIRE_NOTARIZED=0
 ARCHIVE=""
 APPCAST=""
@@ -40,10 +40,10 @@ test -f "$ARCHIVE"
 test -f "$APPCAST"
 test "${ARCHIVE:t}" = "$EXPECTED_ARCHIVE_NAME"
 
-WORK_DIR="$(mktemp -d /private/tmp/ovb-update-verify.XXXXXX)"
+WORK_DIR="$(mktemp -d /private/tmp/codex-wand-update-verify.XXXXXX)"
 cleanup() {
   case "$WORK_DIR" in
-    /private/tmp/ovb-update-verify.*) rm -rf -- "$WORK_DIR" ;;
+    /private/tmp/codex-wand-update-verify.*) rm -rf -- "$WORK_DIR" ;;
     *) print -u2 "refusing to clean unexpected verification path: $WORK_DIR" ;;
   esac
 }

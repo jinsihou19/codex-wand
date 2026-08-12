@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "OpenVoiceBridge",
+    name: "CodexWand",
     platforms: [.macOS(.v11)],
     products: [
         .executable(
