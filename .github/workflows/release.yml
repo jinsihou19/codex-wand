@@ -23,6 +23,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Install repository tools
+        run: brew install ripgrep
+
       - name: Validate release tag
         shell: zsh {0}
         run: |
