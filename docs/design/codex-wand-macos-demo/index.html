@@ -668,6 +668,21 @@
     const toastMessage = document.getElementById('toast-message');
     let currentView = 'overview';
     let toastTimer;
+    const mappingBindings = {
+      '语音': { cap: 'Ctrl + 左 Win', action: 'Codex 语音对话 · Ctrl + 左 Win' },
+      '电源': { cap: 'Escape', action: 'Escape' },
+      '上': { cap: '↑', action: '上方向键' },
+      '下': { cap: '↓', action: '下方向键' },
+      '左': { cap: '←', action: '左方向键' },
+      '右': { cap: '→', action: '右方向键' },
+      '确定': { cap: 'Return', action: 'Return' },
+      '返回': { cap: 'Backspace', action: 'Backspace' },
+      '主页': { cap: '左 Win', action: '显示桌面 · 左 Win' },
+      '菜单': { cap: 'Shift + F10', action: '上下文菜单 · Shift + F10' },
+      'TV': { cap: 'Command + Tab', action: '切换应用 · Command + Tab' },
+      '音量+': { cap: 'Vol+', action: '系统音量 +' },
+      '音量−': { cap: 'Vol−', action: '系统音量 −' }
+    };
 
     function showToast(message) {
       toastMessage.textContent = message;
@@ -682,6 +697,18 @@
       toolbarTitle.textContent = titles[view];
       document.querySelectorAll('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.view === view));
       main.scrollTop = 0;
+    }
+
+    function selectMappingKey(keyName) {
+      const binding = mappingBindings[keyName] || { cap: '—', action: '未映射' };
+      document.querySelectorAll('.remote-key').forEach(item => item.classList.toggle('active', item.dataset.key === keyName));
+      document.querySelectorAll('.mapping-row').forEach(item => item.classList.toggle('selected', item.dataset.key === keyName));
+      const title = document.getElementById('selected-key-title');
+      const cap = document.getElementById('selected-keycap');
+      if (title) title.textContent = keyName;
+      if (cap) cap.textContent = binding.cap;
+      const row = document.querySelector(`.mapping-row[data-key="${CSS.escape(keyName)}"]`);
+      if (row) row.scrollIntoView({ block: 'nearest' });
     }
 
     document.querySelectorAll('.nav-item').forEach(item => item.addEventListener('click', () => render(item.dataset.view)));
@@ -699,6 +726,17 @@
         event.preventDefault();
         const action = actionTarget.dataset.action;
         if (action === 'open-mapping') render('mapping');
+        else if (action === 'choose-action') {
+          const row = actionTarget.closest('.mapping-row');
+          if (row) selectMappingKey(row.dataset.key);
+          showToast(`打开“${row?.dataset.key || '当前'}”的动作选择`);
+          return;
+        } else if (action === 'toggle-mapping') {
+          const isOn = actionTarget.getAttribute('aria-checked') === 'true';
+          actionTarget.setAttribute('aria-checked', String(!isOn));
+          actionTarget.classList.toggle('on', !isOn);
+          showToast(!isOn ? '自定义按键映射已启用' : '自定义按键映射已停用');
+        } else if (action === 'mapping-more') showToast('Demo：这里将打开导入、导出和恢复默认菜单');
         else if (action === 'toggle-bridge') {
           const isOn = actionTarget.getAttribute('aria-checked') === 'true';
           actionTarget.setAttribute('aria-checked', String(!isOn));
@@ -718,15 +756,13 @@
       }
 
       const key = event.target.closest('.remote-key');
+      const row = event.target.closest('.mapping-row');
       if (key) {
-        document.querySelectorAll('.remote-key').forEach(item => item.classList.toggle('active', item === key));
-        const title = document.getElementById('selected-key-title');
-        const cap = document.getElementById('selected-keycap');
-        const action = document.getElementById('selected-action');
-        if (title) title.textContent = key.dataset.key;
-        if (cap) cap.textContent = key.querySelector('small').textContent;
-        if (action) action.textContent = key.dataset.key === '语音' ? 'Codex 语音对话' : `${key.dataset.key} · 系统按键`;
+        selectMappingKey(key.dataset.key);
         showToast(`已选择“${key.dataset.key}”按键`);
+      } else if (row) {
+        selectMappingKey(row.dataset.key);
+        showToast(`已选择“${row.dataset.key}”按键`);
       }
     });
 
