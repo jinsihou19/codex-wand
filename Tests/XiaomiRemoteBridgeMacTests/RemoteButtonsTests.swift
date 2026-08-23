@@ -247,9 +247,11 @@ struct RemoteButtonsTests {
             (.navigateBack, "navigateBack", KeyChord(keyCode: 33, keyLabel: "[", modifiers: [.command])),
             (.navigateForward, "navigateForward", KeyChord(keyCode: 30, keyLabel: "]", modifiers: [.command])),
             (.environmentAction, "environmentAction1", KeyChord(keyCode: 2, keyLabel: "D", modifiers: [.command, .shift])),
+            (.startVoiceMode, "composer.startVoiceMode", KeyChord(keyCode: 9, keyLabel: "V", modifiers: [.control, .shift])),
+            (.startDictation, "composer.startDictation", KeyChord(keyCode: 2, keyLabel: "D", modifiers: [.control, .shift])),
         ]
 
-        #expect(expected.count == 15)
+        #expect(expected.count == 17)
         #expect(CodexCommand.allCases.count == 103)
         for (command, identifier, fallback) in expected {
             let hostCommand = HostCommand.codex(command)

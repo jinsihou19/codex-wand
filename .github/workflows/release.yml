@@ -47,6 +47,8 @@ jobs:
         env:
           APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_INSTALLER_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_INSTALLER_CERTIFICATE_P12_BASE64 }}
+          APPLE_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_INSTALLER_CERTIFICATE_PASSWORD }}
           APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
           APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
@@ -57,6 +59,8 @@ jobs:
           for name in \
             APPLE_CERTIFICATE_P12_BASE64 \
             APPLE_CERTIFICATE_PASSWORD \
+            APPLE_INSTALLER_CERTIFICATE_P12_BASE64 \
+            APPLE_INSTALLER_CERTIFICATE_PASSWORD \
             APPLE_NOTARY_KEY_P8_BASE64 \
             APPLE_NOTARY_KEY_ID \
             APPLE_NOTARY_ISSUER_ID \
@@ -68,13 +72,15 @@ jobs:
           KEYCHAIN_PATH="$RUNNER_TEMP/codex-wand-signing.keychain-db"
           KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
           CERTIFICATE_PATH="$RUNNER_TEMP/developer-id.p12"
+          INSTALLER_CERTIFICATE_PATH="$RUNNER_TEMP/developer-id-installer.p12"
           NOTARY_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_NOTARY_KEY_ID.p8"
           SPARKLE_KEY_PATH="$RUNNER_TEMP/sparkle-private-key"
 
           print -rn -- "$APPLE_CERTIFICATE_P12_BASE64" | base64 -D > "$CERTIFICATE_PATH"
+          print -rn -- "$APPLE_INSTALLER_CERTIFICATE_P12_BASE64" | base64 -D > "$INSTALLER_CERTIFICATE_PATH"
           print -rn -- "$APPLE_NOTARY_KEY_P8_BASE64" | base64 -D > "$NOTARY_KEY_PATH"
           print -rn -- "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_PATH"
-          chmod 600 "$CERTIFICATE_PATH" "$NOTARY_KEY_PATH" "$SPARKLE_KEY_PATH"
+          chmod 600 "$CERTIFICATE_PATH" "$INSTALLER_CERTIFICATE_PATH" "$NOTARY_KEY_PATH" "$SPARKLE_KEY_PATH"
 
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
@@ -83,6 +89,11 @@ jobs:
             -k "$KEYCHAIN_PATH" \
             -P "$APPLE_CERTIFICATE_PASSWORD" \
             -T /usr/bin/codesign \
+            -T /usr/bin/security
+          security import "$INSTALLER_CERTIFICATE_PATH" \
+            -k "$KEYCHAIN_PATH" \
+            -P "$APPLE_INSTALLER_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/productsign \
             -T /usr/bin/security
           security set-key-partition-list \
             -S apple-tool:,apple: \
@@ -95,6 +106,9 @@ jobs:
           SIGNING_IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | \
             sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -n 1)"
           [[ -n "$SIGNING_IDENTITY" ]] || { print -u2 "Developer ID Application identity not found"; exit 1; }
+          INSTALLER_IDENTITY="$(security find-identity -v -p basic "$KEYCHAIN_PATH" | \
+            sed -n 's/.*"\(Developer ID Installer:[^"]*\)".*/\1/p' | head -n 1)"
+          [[ -n "$INSTALLER_IDENTITY" ]] || { print -u2 "Developer ID Installer identity not found"; exit 1; }
 
           xcrun notarytool store-credentials codex-wand-ci \
             --key "$NOTARY_KEY_PATH" \
@@ -112,6 +126,7 @@ jobs:
 
           print "APPLE_TEAM_ID=$APPLE_TEAM_ID" >> "$GITHUB_ENV"
           print "CODEX_WAND_CODESIGN_IDENTITY=$SIGNING_IDENTITY" >> "$GITHUB_ENV"
+          print "CODEX_WAND_INSTALLER_IDENTITY=$INSTALLER_IDENTITY" >> "$GITHUB_ENV"
           print "CODEX_WAND_NOTARY_KEYCHAIN_PROFILE=codex-wand-ci" >> "$GITHUB_ENV"
           print "SIGNING_KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
 
@@ -121,7 +136,14 @@ jobs:
           set -euo pipefail
           ./scripts/build-app.sh --universal --release-sign
           ./scripts/notarize-update-app.sh --keychain-profile "$CODEX_WAND_NOTARY_KEYCHAIN_PROFILE"
-          ./scripts/build-dmg.sh --release-sign --use-existing-app
+          ./scripts/build-codexwand-blackhole-driver.sh --release-sign
+          ./scripts/build-codexwand-blackhole-pkg.sh --release-sign
+          ./scripts/notarize-codexwand-blackhole-packages.sh \
+            --keychain-profile "$CODEX_WAND_NOTARY_KEYCHAIN_PROFILE"
+          ./scripts/build-dmg.sh \
+            --release-sign \
+            --use-existing-app \
+            --use-existing-packages
           ./scripts/notarize-dmg.sh --keychain-profile "$CODEX_WAND_NOTARY_KEYCHAIN_PROFILE"
 
       - name: Create GitHub Release

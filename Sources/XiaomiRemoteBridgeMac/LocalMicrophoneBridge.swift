@@ -177,6 +177,19 @@ final class LocalMicrophoneBridge {
         enabled = false
     }
 
+    /// Ends only the in-flight local capture while preserving the user's
+    /// compatibility setting and passive Fn monitor for wake recovery.
+    func suspendForSystemSleep() {
+        pendingStart?.cancel()
+        pendingStart = nil
+        stopLivenessTimer()
+        router.invalidate()
+        apply(arbiter.handle(.teardown), reason: "system_sleep")
+        capture.stop()
+        updateReadiness()
+        AppLogger.shared.write("LOCAL MIC CAPTURE suspended_for_system_sleep")
+    }
+
     var isCapturing: Bool { capture.isCapturing }
 
     // MARK: Event plumbing

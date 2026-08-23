@@ -13,11 +13,15 @@ SOURCE_ARCHIVE="$DISPLAY_NAME-$VERSION-对应源码.zip"
 EXPECTED_RELEASE_TEAM_ID="${APPLE_TEAM_ID:-T486HD59BP}"
 RELEASE_SIGN=0
 USE_EXISTING_APP=0
+USE_EXISTING_PACKAGES=0
+INSTALL_PACKAGE="安装 Codex 魔杖与兼容麦克风.pkg"
+UNINSTALL_PACKAGE="卸载 CodexWand BlackHole 2ch.pkg"
 
 for arg in "$@"; do
   case "$arg" in
     --release-sign) RELEASE_SIGN=1 ;;
     --use-existing-app) USE_EXISTING_APP=1 ;;
+    --use-existing-packages) USE_EXISTING_PACKAGES=1 ;;
     *) print -u2 "unknown argument: $arg"; exit 1 ;;
   esac
 done
@@ -57,11 +61,34 @@ if [[ "$USE_EXISTING_APP" -eq 0 ]]; then
 fi
 "$ROOT/scripts/verify-app.sh" "${APP_VERIFY_ARGS[@]}" "$APP_DIR"
 
+if [[ "$RELEASE_SIGN" -eq 1 && "$USE_EXISTING_PACKAGES" -eq 0 ]]; then
+  print -u2 "release DMG requires prebuilt notarized packages; run the driver/package build and notarization steps, then pass --use-existing-packages"
+  exit 1
+fi
+if [[ "$USE_EXISTING_PACKAGES" -eq 0 ]]; then
+  "$ROOT/scripts/build-codexwand-blackhole-driver.sh"
+  "$ROOT/scripts/build-codexwand-blackhole-pkg.sh"
+fi
+PACKAGE_VERIFY_ARGS=()
+if [[ "$RELEASE_SIGN" -eq 1 ]]; then
+  PACKAGE_VERIFY_ARGS+=(--require-notarized)
+fi
+"$ROOT/scripts/verify-codexwand-blackhole-pkg.sh" \
+  "${PACKAGE_VERIFY_ARGS[@]}" "$OUTPUT_DIR/$INSTALL_PACKAGE" install
+"$ROOT/scripts/verify-codexwand-blackhole-pkg.sh" \
+  "${PACKAGE_VERIFY_ARGS[@]}" "$OUTPUT_DIR/$UNINSTALL_PACKAGE" uninstall
+
 ditto --norsrc --noextattr --noqtn --noacl \
   "$APP_DIR" "$STAGING/$DISPLAY_NAME.app"
 ln -s /Applications "$STAGING/Applications"
 ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/Resources/首次安装说明.txt" "$STAGING/首次安装说明.txt"
+ditto --norsrc --noextattr --noqtn --noacl \
+  "$ROOT/Resources/豆包输入法兼容说明.txt" "$STAGING/豆包输入法兼容说明.txt"
+ditto --norsrc --noextattr --noqtn --noacl \
+  "$OUTPUT_DIR/$INSTALL_PACKAGE" "$STAGING/$INSTALL_PACKAGE"
+ditto --norsrc --noextattr --noqtn --noacl \
+  "$OUTPUT_DIR/$UNINSTALL_PACKAGE" "$STAGING/$UNINSTALL_PACKAGE"
 ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/LICENSE" "$STAGING/LICENSE"
 ditto --norsrc --noextattr --noqtn --noacl \
@@ -71,7 +98,7 @@ ditto --norsrc --noextattr --noqtn --noacl \
 ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/THIRD_PARTY_NOTICES.md" "$STAGING/THIRD_PARTY_NOTICES.md"
 
-for item in Package.swift Sources Tests scripts Resources Vendor device-profiles specs release-notes README.md LICENSE COPYRIGHT UPSTREAM.md THIRD_PARTY_NOTICES.md; do
+for item in Package.swift Sources Tests scripts Resources Vendor device-profiles specs release-notes packaging third_party README.md LICENSE COPYRIGHT UPSTREAM.md THIRD_PARTY_NOTICES.md; do
   ditto --norsrc --noextattr --noqtn --noacl \
     "$ROOT/$item" "$SOURCE_DIR/$item"
 done

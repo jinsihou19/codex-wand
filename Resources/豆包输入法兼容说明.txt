@@ -1,0 +1,41 @@
+豆包输入法兼容虚拟麦克风
+==========================
+
+为什么需要它
+------------
+
+豆包输入法会过滤部分以 Virtual 类型上报的 CoreAudio 设备，因此可能不会显示官方 BlackHole 2ch。
+CodexWand BlackHole 2ch 是 Codex 魔杖提供的独立双声道回环设备。它基于固定版本的 BlackHole 源码构建，仅将实际 Audio Device 的 transport 类型改为 USB，以便豆包枚举。
+
+它使用独立的驱动路径、Bundle ID、设备 UID 和 CFPlugIn UUID，可以与 BlackHole 2ch、MiRemoteV 2ch 并存，不会修改、删除或覆盖它们。
+
+安装
+----
+
+1. 在 Codex 魔杖 DMG 根目录双击“安装 Codex 魔杖与兼容麦克风.pkg”。
+2. 按系统安装器提示输入管理员密码。
+3. 安装器会安装 Codex 魔杖和 CodexWand BlackHole 2ch，并重启 CoreAudio。
+4. 打开“设置 → 连接 → 语音输出”，点击“刷新音频设备”。
+5. 点击“选择 CodexWand BlackHole 2ch”。
+6. 在豆包输入法中也选择“CodexWand BlackHole 2ch”，然后完全退出并重新打开豆包。
+
+验证
+----
+
+在 QuickTime Player 中选择“文件 → 新建音频录制”，把输入设备设为 CodexWand BlackHole 2ch。按住遥控器语音键说话时，输入电平应发生变化。
+
+如果 QuickTime 有电平但豆包没有反应，请重新单击可编辑输入框，确认插入光标已经出现，再按住语音键。
+
+卸载
+----
+
+双击 DMG 根目录中的“卸载 CodexWand BlackHole 2ch.pkg”。卸载包只删除：
+
+    /Library/Audio/Plug-Ins/HAL/CodexWandBlackHole2ch.driver
+
+它不会删除 Codex 魔杖应用，也不会修改官方 BlackHole 或 MiRemoteV 2ch。
+
+技术与许可
+----------
+
+该驱动由 BlackHole v0.7.1（commit e2b22aaaba4e507a097131704bf96dabc004d9cf）源码、项目补丁和发布构建参数生成。BlackHole 采用 GPL-3.0 许可，详情见 THIRD_PARTY_NOTICES.md。

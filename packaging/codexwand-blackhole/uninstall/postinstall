@@ -1,0 +1,19 @@
+#!/bin/zsh
+set -euo pipefail
+
+TARGET_VOLUME="${3:-/}"
+DESTINATION="${TARGET_VOLUME%/}/Library/Audio/Plug-Ins/HAL/CodexWandBlackHole2ch.driver"
+PLIST="$DESTINATION/Contents/Info.plist"
+
+if [[ ! -e "$DESTINATION" ]]; then
+  print "未发现 CodexWand BlackHole 2ch，无需卸载。"
+  exit 0
+fi
+
+test -f "$PLIST"
+test "$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$PLIST")" = \
+  "com.jinsihou.CodexWandBlackHole2ch"
+
+/bin/rm -rf -- "$DESTINATION"
+/usr/bin/killall coreaudiod
+print "已卸载 CodexWand BlackHole 2ch；官方 BlackHole 和 Codex 魔杖应用均未修改。"

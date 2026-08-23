@@ -32,12 +32,12 @@ Codex 魔杖是一款 macOS 菜单栏应用：把小米蓝牙语音遥控器变�
 - macOS 12 Monterey 或以上；
 - Apple Silicon 或 Intel Mac；
 - RC003 或 ARN9 遥控器；
-- 若要使用遥控器语音，需自行安装 [BlackHole 2ch](https://existential.audio/blackhole/) 或等价的 CoreAudio 回环设备。
+- 若要使用遥控器语音，可安装 [BlackHole 2ch](https://existential.audio/blackhole/) 或使用 DMG 内附的豆包兼容设备 `CodexWand BlackHole 2ch`。
 
 安装步骤：
 
 1. 从 [GitHub Releases](https://github.com/jinsihou19/codex-wand/releases) 下载最新 DMG；
-2. 打开 DMG，把“Codex 魔杖.app”拖到 `Applications`；
+2. 普通使用可把“Codex 魔杖.app”拖到 `Applications`；需要豆包语音时，改为双击 DMG 内的“安装 Codex 魔杖与兼容麦克风.pkg”；
 3. 从“应用程序”打开 Codex 魔杖；
 4. 按应用“权限”页提示授予蓝牙、输入监控和辅助功能权限；需要 Mac Fn 本机麦克风兼容时，再授予麦克风权限；
 5. 完全退出并重新打开应用，让 macOS 重新载入按键相关权限。
@@ -82,10 +82,12 @@ Codex 魔杖是一款 macOS 菜单栏应用：把小米蓝牙语音遥控器变�
 
 ## 使用遥控器语音
 
-1. 安装 BlackHole 2ch；
-2. 在“设置 → 连接 → 语音输出”选择 `BlackHole 2ch`；
-3. 在目标输入法或语音应用中，也把麦克风设为同一个 `BlackHole 2ch`；
+1. 普通应用可安装 BlackHole 2ch；豆包输入法请运行 DMG 内的“安装 Codex 魔杖与兼容麦克风.pkg”；
+2. 在“设置 → 连接 → 语音输出”选择对应回环设备；豆包请选择 `CodexWand BlackHole 2ch`；
+3. 在目标输入法或语音应用中，也把麦克风设为同一个回环设备；
 4. 先聚焦可编辑输入框，再按住遥控器语音键说话，松开结束。
+
+若主要使用 Codex，可在“设置 → 按键 → 语音键”选择“Codex 语音对话”或“Codex 听写”。前者会打开并聚焦 Codex 后启动语音聊天，适合从空任务开始交代和协调工作；后者把语音转为当前任务的提示词。两种模式都继续使用上面选择的语音输出设备。
 
 “语音链路诊断”会显示遥控器 PCM、电平与播放器回执。播放器完成只表示 Codex 魔杖已把音频交给所选输出设备；macOS 不会告知应用某个输入法是否读取音频或成功提交文字。
 
@@ -108,7 +110,8 @@ Codex 魔杖不上传语音、不保存 PCM、不修改系统默认输入或输�
 
 ## 常见问题
 
-- **按键有效但语音没有文字**：确认 Codex 魔杖的语音输出和目标应用的麦克风都选择同一个 BlackHole 设备。
+- **豆包不显示 BlackHole 2ch**：豆包会过滤普通 Virtual 类型设备。安装 DMG 内附的兼容驱动，并在 Codex 魔杖与豆包中同时选择 `CodexWand BlackHole 2ch`。
+- **按键有效但语音没有文字**：确认 Codex 魔杖的语音输出和目标应用的麦克风都选择同一个回环设备。
 - **权限开关已打开但应用仍显示未授权**：完全退出后重新打开。若测试包与正式签名包发生 TCC 身份缓存，可仅重置本应用：`tccutil reset ListenEvent com.jinsihou.CodexWand`、`tccutil reset Accessibility com.jinsihou.CodexWand`、`tccutil reset Microphone com.jinsihou.CodexWand`。
 - **菜单栏图标暂时看不到**：点击 Dock 中的 Codex 魔杖图标即可重新显示设置窗口，不会启动第二个实例。
 - **遥控器突然不响应**：可能触发了双击暂停。再次双击，或在菜单栏选择“启用桥接”。

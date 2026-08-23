@@ -10,6 +10,8 @@
 | --- | --- |
 | `APPLE_CERTIFICATE_P12_BASE64` | Developer ID Application 证书与私钥导出的 `.p12`，Base64 单行文本 |
 | `APPLE_CERTIFICATE_PASSWORD` | `.p12` 密码 |
+| `APPLE_INSTALLER_CERTIFICATE_P12_BASE64` | Developer ID Installer 证书与私钥导出的 `.p12`，Base64 单行文本 |
+| `APPLE_INSTALLER_CERTIFICATE_PASSWORD` | Installer `.p12` 密码 |
 | `APPLE_TEAM_ID` | Apple Developer Team ID |
 | `APPLE_NOTARY_KEY_P8_BASE64` | App Store Connect Team API key `.p8`，Base64 单行文本 |
 | `APPLE_NOTARY_KEY_ID` | API key ID |
@@ -20,6 +22,7 @@
 
 ```bash
 base64 < developer-id.p12 | tr -d '\n'
+base64 < developer-id-installer.p12 | tr -d '\n'
 base64 < AuthKey_KEYID.p8 | tr -d '\n'
 ```
 
@@ -38,6 +41,8 @@ base64 < AuthKey_KEYID.p8 | tr -d '\n'
 ./scripts/swift-test.sh
 ./scripts/build-app.sh --universal
 ./scripts/verify-app.sh --universal
+./scripts/build-codexwand-blackhole-driver.sh
+./scripts/verify-codexwand-blackhole-driver.sh --universal
 ./scripts/build-dmg.sh
 ./scripts/verify-dmg.sh
 ```
@@ -53,7 +58,7 @@ git tag -a v0.1.0 -m "Codex 魔杖 0.1.0"
 git push origin main v0.1.0
 ```
 
-Release workflow 会先验证标签与 Info.plist 版本一致，之后才读取 release 环境凭据。成功后上传：
+Release workflow 会先验证标签与 Info.plist 版本一致，之后才读取 release 环境凭据。它会分别用 Developer ID Application 签名应用和音频驱动、用 Developer ID Installer 签名安装包，先公证并装订应用与安装包，再生成和公证 DMG。成功后上传：
 
 - `CodexWand-macOS-<version>.zip` 与 SHA-256；
 - 已签名的 `appcast.xml`；

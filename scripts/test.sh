@@ -48,12 +48,12 @@ if ! rg -Fq 'RemoteImageCatalog.image(for:' \
   print -u2 "FAIL SettingsView does not use the process-lifetime remote image cache"
   exit 1
 fi
-if ! rg -Fq 'RemoteImageCatalog.prewarm()' \
+if rg -Fq 'RemoteImageCatalog.prewarm()' \
   "$ROOT/Sources/XiaomiRemoteBridgeMac/SettingsView.swift"; then
-  print -u2 "FAIL SettingsView does not prewarm the remote image cache before body evaluation"
+  print -u2 "FAIL SettingsView caches image-load failures before the view is rendered"
   exit 1
 fi
-print "PASS SettingsView performs no synchronous remote-image decoding from view bodies"
+print "PASS SettingsView lazily caches remote images when the view is rendered"
 
 SETTINGS_SOURCE="$ROOT/Sources/XiaomiRemoteBridgeMac/SettingsView.swift"
 if rg -Fq '启用 (settings.xiaomiRemoteVariant.shortName)' "$SETTINGS_SOURCE"; then
@@ -143,5 +143,31 @@ if ! rg -q 'AudioDiagnosticsRefreshController' \
   exit 1
 fi
 print "PASS BridgeAppModel delegates diagnostics scheduling to one lifecycle controller"
+
+BLACKHOLE_PATCH="$ROOT/third_party/blackhole/blackhole-device-usb.patch"
+test -f "$BLACKHOLE_PATCH"
+rg -Fq 'kAudioDeviceTransportTypeUSB' "$BLACKHOLE_PATCH"
+rg -Fq '8580B48E-B538-4BE6-9CD2-FB681C695D81' "$BLACKHOLE_PATCH"
+for script in \
+  build-codexwand-blackhole-driver.sh \
+  verify-codexwand-blackhole-driver.sh \
+  install-codexwand-blackhole-driver.sh \
+  uninstall-codexwand-blackhole-driver.sh \
+  build-codexwand-blackhole-pkg.sh \
+  verify-codexwand-blackhole-pkg.sh \
+  notarize-codexwand-blackhole-packages.sh; do
+  test -x "$ROOT/scripts/$script"
+  zsh -n "$ROOT/scripts/$script"
+done
+for installer_script in \
+  "$ROOT/packaging/codexwand-blackhole/install/preinstall" \
+  "$ROOT/packaging/codexwand-blackhole/install/postinstall" \
+  "$ROOT/packaging/codexwand-blackhole/uninstall/postinstall"; do
+  test -x "$installer_script"
+  zsh -n "$installer_script"
+done
+rg -Fq 'CodexWand BlackHole 2ch' \
+  "$ROOT/Sources/XiaomiRemoteBridgeMac/CodexWandBlackHoleAudioDevice.swift"
+print "PASS CodexWand BlackHole patch, package scripts, and product identity are pinned"
 
 xcrun swift build

@@ -35,6 +35,7 @@ test -f "$APP/Contents/Resources/LICENSE"
 test -f "$APP/Contents/Resources/README.md"
 test -f "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
 test -f "$APP/Contents/Resources/Sparkle-LICENSE.txt"
+test -f "$APP/Contents/Resources/豆包输入法兼容说明.txt"
 test -f "$APP/Contents/Resources/COPYRIGHT"
 test -f "$APP/Contents/Resources/UPSTREAM.md"
 test -f "$APP/Contents/Resources/RC003-remote-photo.png"
@@ -202,7 +203,7 @@ if [[ "$UNIVERSAL" -eq 1 ]]; then
   done
 fi
 
-EXPECTED_FILES=$'Contents/Info.plist\nContents/MacOS/XiaomiRemoteBridgeMac\nContents/Resources/ARN9-remote-photo.png\nContents/Resources/COPYRIGHT\nContents/Resources/CodexWand.icns\nContents/Resources/LICENSE\nContents/Resources/RC003-remote-photo.png\nContents/Resources/README.md\nContents/Resources/Sparkle-LICENSE.txt\nContents/Resources/StatusIconActiveTemplate.png\nContents/Resources/StatusIconActiveTemplate@2x.png\nContents/Resources/StatusIconTemplate.png\nContents/Resources/StatusIconTemplate@2x.png\nContents/Resources/THIRD_PARTY_NOTICES.md\nContents/Resources/UPSTREAM.md\nContents/Resources/device-profiles/dji-mic-2.json\nContents/Resources/device-profiles/xiaomi-arn9.json\nContents/Resources/device-profiles/xiaomi-rc003.json\nContents/_CodeSignature/CodeResources'
+EXPECTED_FILES=$'Contents/Info.plist\nContents/MacOS/XiaomiRemoteBridgeMac\nContents/Resources/ARN9-remote-photo.png\nContents/Resources/COPYRIGHT\nContents/Resources/CodexWand.icns\nContents/Resources/LICENSE\nContents/Resources/RC003-remote-photo.png\nContents/Resources/README.md\nContents/Resources/Sparkle-LICENSE.txt\nContents/Resources/StatusIconActiveTemplate.png\nContents/Resources/StatusIconActiveTemplate@2x.png\nContents/Resources/StatusIconTemplate.png\nContents/Resources/StatusIconTemplate@2x.png\nContents/Resources/THIRD_PARTY_NOTICES.md\nContents/Resources/UPSTREAM.md\nContents/Resources/device-profiles/dji-mic-2.json\nContents/Resources/device-profiles/xiaomi-arn9.json\nContents/Resources/device-profiles/xiaomi-rc003.json\nContents/Resources/豆包输入法兼容说明.txt\nContents/_CodeSignature/CodeResources'
 ACTUAL_FILES="$(find "$APP/Contents" -path "$APP/Contents/Frameworks" -prune -o -type f -print | sed "s#^$APP/##" | LC_ALL=C sort)"
 NOTARIZED_EXPECTED_FILES=$'Contents/CodeResources\n'"$EXPECTED_FILES"
 if [[ "$ACTUAL_FILES" = "$NOTARIZED_EXPECTED_FILES" ]]; then

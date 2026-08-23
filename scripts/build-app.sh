@@ -112,6 +112,9 @@ ditto --norsrc --noextattr --noqtn --noacl \
 ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/Resources/Sparkle-LICENSE.txt" "$APP_DIR/Contents/Resources/Sparkle-LICENSE.txt"
 ditto --norsrc --noextattr --noqtn --noacl \
+  "$ROOT/Resources/豆包输入法兼容说明.txt" \
+  "$APP_DIR/Contents/Resources/豆包输入法兼容说明.txt"
+ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/COPYRIGHT" "$APP_DIR/Contents/Resources/COPYRIGHT"
 ditto --norsrc --noextattr --noqtn --noacl \
   "$ROOT/UPSTREAM.md" "$APP_DIR/Contents/Resources/UPSTREAM.md"

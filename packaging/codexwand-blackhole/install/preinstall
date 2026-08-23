@@ -1,0 +1,27 @@
+#!/bin/zsh
+set -euo pipefail
+
+TARGET_VOLUME="${3:-/}"
+DRIVER_DESTINATION="${TARGET_VOLUME%/}/Library/Audio/Plug-Ins/HAL/CodexWandBlackHole2ch.driver"
+DRIVER_PLIST="$DRIVER_DESTINATION/Contents/Info.plist"
+APP_DESTINATION="${TARGET_VOLUME%/}/Applications/Codex 魔杖.app"
+APP_PLIST="$APP_DESTINATION/Contents/Info.plist"
+
+if [[ -e "$DRIVER_DESTINATION" ]]; then
+  if [[ ! -f "$DRIVER_PLIST" ]] || \
+     [[ "$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$DRIVER_PLIST" 2>/dev/null || true)" != "com.jinsihou.CodexWandBlackHole2ch" ]]; then
+    print -u2 "安装已停止：目标路径存在无法识别的音频驱动 $DRIVER_DESTINATION"
+    exit 2
+  fi
+  print "检测到已有 CodexWand BlackHole 2ch，将原位升级。"
+fi
+
+if [[ -e "$APP_DESTINATION" || -L "$APP_DESTINATION" ]]; then
+  if [[ ! -f "$APP_PLIST" ]] || \
+     [[ "$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$APP_PLIST" 2>/dev/null || true)" != "com.jinsihou.CodexWand" ]]; then
+    print -u2 "安装已停止：目标路径存在不属于 Codex 魔杖的应用 $APP_DESTINATION"
+    exit 2
+  fi
+  /usr/bin/pkill -x XiaomiRemoteBridgeMac 2>/dev/null || true
+  /bin/rm -rf -- "$APP_DESTINATION"
+fi

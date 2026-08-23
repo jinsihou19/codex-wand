@@ -26,3 +26,8 @@ jobs:
 
       - name: Run Swift package tests
         run: ./scripts/swift-test.sh
+
+      - name: Build Doubao-compatible audio driver
+        run: |
+          ./scripts/build-codexwand-blackhole-driver.sh
+          ./scripts/verify-codexwand-blackhole-driver.sh --universal

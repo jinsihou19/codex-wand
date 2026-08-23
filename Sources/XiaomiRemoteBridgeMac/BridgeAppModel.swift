@@ -44,6 +44,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     @Published private(set) var isStreaming = false
     @Published private(set) var audioDevices: [AudioDeviceInfo] = []
     @Published private(set) var audioInputDevices: [AudioDeviceInfo] = []
+    @Published private(set) var compatibilityAudioStatus = "正在检查豆包兼容音频设备"
     @Published private(set) var testToneStatus = "未选择语音输出设备"
     @Published private(set) var isPlayingTestTone = false
     /// An event-scoped UI snapshot of the audio boundaries this application can
@@ -160,6 +161,8 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     private var activeDeviceProfile: MacDeviceProfile?
     private var terminationObserver: NSObjectProtocol?
     private var workspaceWakeObserver: NSObjectProtocol?
+    private var workspaceSleepObserver: NSObjectProtocol?
+    private var systemSleepLifecycle = SystemSleepLifecycle()
     private var voiceMappingRetryWorkItem: DispatchWorkItem?
     private var audioRecoveryWorkItem: DispatchWorkItem?
     private var audioRecoveryGeneration: UInt64 = 0
@@ -236,13 +239,23 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     }
 
     private func startObservingSystemWake() {
-        guard workspaceWakeObserver == nil else { return }
-        workspaceWakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.handleSystemWake()
+        if workspaceSleepObserver == nil {
+            workspaceSleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.willSleepNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.handleSystemWillSleep()
+            }
+        }
+        if workspaceWakeObserver == nil {
+            workspaceWakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didWakeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.handleSystemWake()
+            }
         }
     }
 
@@ -251,10 +264,41 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
             NSWorkspace.shared.notificationCenter.removeObserver(workspaceWakeObserver)
             self.workspaceWakeObserver = nil
         }
+        if let workspaceSleepObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceSleepObserver)
+            self.workspaceSleepObserver = nil
+        }
+        systemSleepLifecycle.reset()
+    }
+
+    private func handleSystemWillSleep() {
+        guard started,
+              activeDeviceProfile == .xiaomiRC003,
+              systemSleepLifecycle.suspend()
+        else { return }
+
+        cancelTestToneIfNeeded(statusMessage: "系统休眠，测试音已取消", logReason: "system_sleep")
+        voiceMappingRetryWorkItem?.cancel()
+        voiceMappingRetryWorkItem = nil
+        audioRecoveryGeneration &+= 1
+        audioRecoveryWorkItem?.cancel()
+        audioRecoveryWorkItem = nil
+        localMicBridge.suspendForSystemSleep()
+        endRemoteAudioDiagnosticsSession()
+        bluetoothBridge.stop()
+        audioOutput.suspendForSystemSleep()
+        updateVoiceFunctionKeyState(streaming: false)
+        isStreaming = false
+        AppLogger.shared.write("SYSTEM SLEEP suspended_runtime")
     }
 
     private func handleSystemWake() {
         guard started, activeDeviceProfile == .xiaomiRC003 else { return }
+        if systemSleepLifecycle.resume() {
+            localMicBridge.refreshAfterSystemSettingsChange()
+            bluetoothBridge.start()
+            AppLogger.shared.write("SYSTEM WAKE resumed_runtime")
+        }
         _ = reconcileVoiceFunctionMapping(reason: "system_wake")
         // The IOHID event service may be rebuilt after the workspace wake event.
         // A single delayed audit is only a fallback; device matching is the
@@ -340,6 +384,29 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     func refreshAudioDevices() {
         audioDevices = CoreAudioDeviceCatalog.outputDevices()
         audioInputDevices = CoreAudioDeviceCatalog.inputDevices()
+        compatibilityAudioStatus = CodexWandBlackHoleAudioDevice.status(in: audioDevices)
+    }
+
+    var hasCodexWandBlackHoleDevice: Bool {
+        CodexWandBlackHoleAudioDevice.find(in: audioDevices) != nil
+    }
+
+    func selectCodexWandBlackHoleDevice() {
+        guard let device = CodexWandBlackHoleAudioDevice.find(in: audioDevices) else {
+            compatibilityAudioStatus = "未检测到 \(CodexWandBlackHoleAudioDevice.name)，请先运行 DMG 内的安装包"
+            return
+        }
+        settings.selectedAudioDeviceUID = device.uid
+        applyAudioSettings()
+        compatibilityAudioStatus = "已选择 \(device.name) 作为遥控器语音输出"
+    }
+
+    func openCompatibilityDriverInstructions() {
+        guard let instructions = Bundle.main.url(
+            forResource: "豆包输入法兼容说明",
+            withExtension: "txt"
+        ) else { return }
+        NSWorkspace.shared.open(instructions)
     }
 
     func applyAudioSettings(preserveRemoteAudioSession: Bool = false) {

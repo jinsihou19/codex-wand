@@ -40,6 +40,8 @@ fi
 CHECKSUM="$DMG.sha256"
 SOURCE_ROOT="codex-wand-$VERSION-source"
 SOURCE_ARCHIVE="$DISPLAY_NAME-$VERSION-对应源码.zip"
+INSTALL_PACKAGE_NAME="安装 Codex 魔杖与兼容麦克风.pkg"
+UNINSTALL_PACKAGE_NAME="卸载 CodexWand BlackHole 2ch.pkg"
 VERIFY_ROOT="$(mktemp -d /private/tmp/codex-wand-dmg-verify.XXXXXX)"
 MOUNT_POINT="$VERIFY_ROOT/mount"
 SOURCE_EXTRACT="$VERIFY_ROOT/source"
@@ -89,18 +91,33 @@ ATTACHED=1
 
 APP="$MOUNT_POINT/$DISPLAY_NAME.app"
 GUIDE="$MOUNT_POINT/首次安装说明.txt"
+DOUBAO_GUIDE="$MOUNT_POINT/豆包输入法兼容说明.txt"
 SOURCE_ZIP="$MOUNT_POINT/$SOURCE_ARCHIVE"
+INSTALL_PACKAGE="$MOUNT_POINT/$INSTALL_PACKAGE_NAME"
+UNINSTALL_PACKAGE="$MOUNT_POINT/$UNINSTALL_PACKAGE_NAME"
 
 test -L "$MOUNT_POINT/Applications"
 test "$(readlink "$MOUNT_POINT/Applications")" = "/Applications"
 test -f "$GUIDE"
+test -f "$DOUBAO_GUIDE"
 test -f "$MOUNT_POINT/UPSTREAM.md"
 test -f "$SOURCE_ZIP"
+test -f "$INSTALL_PACKAGE"
+test -f "$UNINSTALL_PACKAGE"
 APP_VERIFY_ARGS=(--universal)
+PACKAGE_VERIFY_ARGS=()
 if [[ "$REQUIRE_DEVELOPER_ID" -eq 1 ]]; then
   APP_VERIFY_ARGS+=(--require-developer-id)
+  PACKAGE_VERIFY_ARGS+=(--require-developer-id)
+fi
+if [[ "$REQUIRE_NOTARIZED" -eq 1 ]]; then
+  PACKAGE_VERIFY_ARGS=(--require-notarized)
 fi
 "$ROOT/scripts/verify-app.sh" "${APP_VERIFY_ARGS[@]}" "$APP"
+"$ROOT/scripts/verify-codexwand-blackhole-pkg.sh" \
+  "${PACKAGE_VERIFY_ARGS[@]}" "$INSTALL_PACKAGE" install
+"$ROOT/scripts/verify-codexwand-blackhole-pkg.sh" \
+  "${PACKAGE_VERIFY_ARGS[@]}" "$UNINSTALL_PACKAGE" uninstall
 
 test "$(plutil -extract CFBundleShortVersionString raw -o - "$APP/Contents/Info.plist")" = "$VERSION"
 test "$(plutil -extract CFBundleVersion raw -o - "$APP/Contents/Info.plist")" = "$BUILD"
@@ -146,6 +163,14 @@ for required in \
   "$SOURCE_ROOT/Sources/XiaomiRemoteBridgeMac/SettingsView.swift" \
   "$SOURCE_ROOT/Tests/SelfTest/main.swift" \
   "$SOURCE_ROOT/scripts/build-dmg.sh" \
+  "$SOURCE_ROOT/scripts/build-codexwand-blackhole-driver.sh" \
+  "$SOURCE_ROOT/scripts/build-codexwand-blackhole-pkg.sh" \
+  "$SOURCE_ROOT/scripts/verify-codexwand-blackhole-driver.sh" \
+  "$SOURCE_ROOT/scripts/verify-codexwand-blackhole-pkg.sh" \
+  "$SOURCE_ROOT/packaging/codexwand-blackhole/install/preinstall" \
+  "$SOURCE_ROOT/packaging/codexwand-blackhole/install/postinstall" \
+  "$SOURCE_ROOT/packaging/codexwand-blackhole/uninstall/postinstall" \
+  "$SOURCE_ROOT/third_party/blackhole/blackhole-device-usb.patch" \
   "$SOURCE_ROOT/Resources/XiaomiRemoteBridgeMac.entitlements" \
   "$SOURCE_ROOT/Resources/Sparkle-LICENSE.txt" \
   "$SOURCE_ROOT/Resources/RC003-remote-photo.png" \
@@ -195,6 +220,8 @@ if rg -a -q '/Users/[^/[:space:]]+|/tmp/remote-bridge|AA:BB:CC:DD:EE:FF' \
   "$SOURCE_EXTRACT/$SOURCE_ROOT/specs" \
   "$SOURCE_EXTRACT/$SOURCE_ROOT/release-notes" \
   "$SOURCE_EXTRACT/$SOURCE_ROOT/docs" \
+  "$SOURCE_EXTRACT/$SOURCE_ROOT/packaging" \
+  "$SOURCE_EXTRACT/$SOURCE_ROOT/third_party" \
   "$SOURCE_EXTRACT/$SOURCE_ROOT/Package.swift" \
   "$SOURCE_EXTRACT/$SOURCE_ROOT/README.md" \
   "$SOURCE_EXTRACT/$SOURCE_ROOT/LICENSE" \
@@ -206,7 +233,7 @@ if rg -a -q '/Users/[^/[:space:]]+|/tmp/remote-bridge|AA:BB:CC:DD:EE:FF' \
 fi
 
 if rg -a -q '/Users/[^/[:space:]]+|/tmp/remote-bridge|AA:BB:CC:DD:EE:FF' \
-  "$APP/Contents" "$GUIDE" "$MOUNT_POINT/THIRD_PARTY_NOTICES.md"; then
+  "$APP/Contents" "$GUIDE" "$DOUBAO_GUIDE" "$MOUNT_POINT/THIRD_PARTY_NOTICES.md"; then
   print -u2 "DMG payload contains a forbidden local path or example device address"
   exit 1
 fi

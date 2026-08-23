@@ -7,7 +7,7 @@
 - Reference revision: `85b62185f0fd745e415367331b7c781ead4ada21`
 - License: GNU General Public License v3.0 only (`GPL-3.0-only`)
 
-The four `StatusIcon*Template.png` menu-bar resources are copied unchanged from Remote Mic. That project's separate proprietary logo license explicitly excludes menu-bar status icons from its protected brand-asset list. These template icons are used only as monochrome macOS menu-bar status artwork and are not used as the Codex 魔杖 app icon or logo.
+The four `StatusIcon*Template.png` menu-bar resources are copied unchanged from Remote Mic. That project's separate proprietary logo license explicitly excludes menu-bar status icons from its protected brand-asset list. These template icons are used only as monochrome macOS menu-bar status artwork and are not used as the Codex 魔杖 app icon or logo. The pinned BlackHole patch, side-by-side driver packaging, and installer safety checks were also adapted from that GPL-3.0-only project, with independent CodexWand product identifiers and universal macOS 12 build settings.
 
 ## Sparkle 2
 
@@ -30,7 +30,12 @@ The Xiaomi RC003 ATVV UUIDs, microphone command behavior, IMA/DVI ADPCM decoding
 
 ## BlackHole
 
-BlackHole is not bundled, downloaded, or installed by this project. The application can send decoded PCM to any user-selected CoreAudio output device; BlackHole is only a documented optional loopback-device choice.
+- Project: `ExistentialAudio/BlackHole`
+- Source: <https://github.com/ExistentialAudio/BlackHole>
+- Pinned source revision: `v0.7.1` / `e2b22aaaba4e507a097131704bf96dabc004d9cf`
+- License: GNU General Public License v3.0 (`GPL-3.0`)
+
+The application can send decoded PCM to any user-selected CoreAudio output device. Releases also include a dedicated installer for `CodexWandBlackHole2ch.driver`, built from the pinned BlackHole source by `scripts/build-codexwand-blackhole-driver.sh` and `third_party/blackhole/blackhole-device-usb.patch`. The derived device reports USB transport so applications that exclude Virtual transport devices can enumerate it. It uses an independent bundle identifier, device UID, driver path, and CFPlugIn factory UUID, and does not modify an installed `BlackHole2ch.driver` or `MiRemoteV2ch.driver`.
 
 ## RC003 product photo
 

@@ -1,0 +1,67 @@
+#!/bin/zsh
+set -euo pipefail
+
+TARGET_VOLUME="${3:-/}"
+DRIVER_DESTINATION="${TARGET_VOLUME%/}/Library/Audio/Plug-Ins/HAL/CodexWandBlackHole2ch.driver"
+DRIVER_PLIST="$DRIVER_DESTINATION/Contents/Info.plist"
+DRIVER_BINARY="$DRIVER_DESTINATION/Contents/MacOS/CodexWandBlackHole2ch"
+APP_DESTINATION="${TARGET_VOLUME%/}/Applications/Codex 魔杖.app"
+APP_PLIST="$APP_DESTINATION/Contents/Info.plist"
+APP_BINARY="$APP_DESTINATION/Contents/MacOS/XiaomiRemoteBridgeMac"
+SPARKLE_VERSION_DIR="$APP_DESTINATION/Contents/Frameworks/Sparkle.framework/Versions/B"
+APP_EXECUTABLES=(
+  "$APP_BINARY"
+  "$SPARKLE_VERSION_DIR/Sparkle"
+  "$SPARKLE_VERSION_DIR/Autoupdate"
+  "$SPARKLE_VERSION_DIR/Updater.app/Contents/MacOS/Updater"
+  "$SPARKLE_VERSION_DIR/XPCServices/Installer.xpc/Contents/MacOS/Installer"
+  "$SPARKLE_VERSION_DIR/XPCServices/Downloader.xpc/Contents/MacOS/Downloader"
+)
+
+test -d "$DRIVER_DESTINATION"
+test -f "$DRIVER_PLIST"
+test -x "$DRIVER_BINARY"
+test "$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$DRIVER_PLIST")" = \
+  "com.jinsihou.CodexWandBlackHole2ch"
+test "$(/usr/bin/plutil -extract CFBundleName raw -o - "$DRIVER_PLIST")" = \
+  "CodexWandBlackHole2ch"
+test -d "$APP_DESTINATION"
+test -f "$APP_PLIST"
+test -x "$APP_BINARY"
+test "$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$APP_PLIST")" = \
+  "com.jinsihou.CodexWand"
+SYSTEM_MAJOR="$(/usr/bin/sw_vers -productVersion | /usr/bin/cut -d. -f1)"
+test "$SYSTEM_MAJOR" -ge 12
+
+/usr/sbin/chown -R root:wheel "$DRIVER_DESTINATION"
+/usr/bin/find "$DRIVER_DESTINATION" -type d -exec /bin/chmod 755 {} \;
+/usr/bin/find "$DRIVER_DESTINATION" -type f -exec /bin/chmod 644 {} \;
+/bin/chmod 755 "$DRIVER_BINARY"
+/usr/bin/codesign --verify --deep --strict "$DRIVER_DESTINATION"
+/usr/sbin/chown -R root:wheel "$APP_DESTINATION"
+/usr/bin/find "$APP_DESTINATION" -type d -exec /bin/chmod 755 {} \;
+/usr/bin/find "$APP_DESTINATION" -type f -exec /bin/chmod 644 {} \;
+for app_executable in "${APP_EXECUTABLES[@]}"; do
+  test -f "$app_executable"
+  /bin/chmod 755 "$app_executable"
+  test -x "$app_executable"
+done
+/usr/bin/codesign --verify --deep --strict "$APP_DESTINATION"
+
+/usr/bin/killall coreaudiod
+
+CONSOLE_USER="$(/usr/bin/stat -f '%Su' /dev/console)"
+if [[ "$TARGET_VOLUME" != "/" ]]; then
+  print "安装完成；请从目标磁盘的“应用程序”目录手动打开 Codex 魔杖。"
+elif [[ "$CONSOLE_USER" != "root" && "$CONSOLE_USER" != "loginwindow" ]]; then
+  CONSOLE_UID="$(/usr/bin/id -u "$CONSOLE_USER")"
+  /usr/bin/pkill -U "$CONSOLE_UID" -x XiaomiRemoteBridgeMac 2>/dev/null || true
+  if /bin/launchctl asuser "$CONSOLE_UID" \
+    /usr/bin/sudo -u "$CONSOLE_USER" /usr/bin/open "$APP_DESTINATION"; then
+    print "已安装并启动 Codex 魔杖；请刷新音频设备并选择 CodexWand BlackHole 2ch。"
+  else
+    print "安装完成，但未能自动启动应用；请从“应用程序”手动打开 Codex 魔杖。"
+  fi
+else
+  print "安装完成；登录桌面后请从“应用程序”打开 Codex 魔杖。"
+fi

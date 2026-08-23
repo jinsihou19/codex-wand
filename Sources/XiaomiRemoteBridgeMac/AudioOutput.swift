@@ -264,6 +264,19 @@ final class VirtualAudioOutput {
         AppLogger.shared.write("AUDIO ENGINE paused")
     }
 
+    /// Releases CoreAudio's prepared hardware resources for an actual system
+    /// sleep, while retaining this engine's graph and selected device for the
+    /// next voice session. Normal voice-session completion continues to use
+    /// `pause()` so it stays on the low-latency hot path.
+    func suspendForSystemSleep() {
+        sessionActive = false
+        player?.stop()
+        player?.reset()
+        engine?.stop()
+        updateRuntimeState(isConfigured ? .idle : .unconfigured)
+        AppLogger.shared.write("AUDIO ENGINE suspended_for_system_sleep")
+    }
+
     /// Schedules the test tone and reports actual playback completion via `scheduleBuffer`'s
     /// `.dataPlayedBack` callback rather than a fixed timer. `completion` receives `true` only
     /// when the tone finished sounding; `false` if it was cut short (device torn down, real
