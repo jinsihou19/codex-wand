@@ -17,13 +17,6 @@ private enum RemoteImageCatalog {
         }
     }
 
-    /// Forces the two tiny bundled images to decode before SwiftUI evaluates a
-    /// view body. This keeps even the one-time ImageIO cost out of layout.
-    static func prewarm() {
-        _ = rc003Pro
-        _ = arn9
-    }
-
     private static func load(_ variant: XiaomiRemoteVariant) -> NSImage? {
         guard let url = Bundle.main.url(
             forResource: variant.imageResourceName,
@@ -55,11 +48,13 @@ struct SettingsView: View {
     @ObservedObject var launchAtLogin: LaunchAtLoginManager
     @ObservedObject var updateController: AppUpdateController
     @State private var selectedRemoteButton: RemoteButton = .ok
+    @State private var selectedTab = 0
     @State private var recordingRemoteButton: RemoteButton?
     @State private var codexActionPickerButton: RemoteButton?
     @State private var bridgeHelpPresented = false
     @State private var audioDiagnosticsExpanded = false
     @State private var localFnHelpExpanded = false
+    @State private var showSelectedActionDiagnostics = false
 
     // These two cards sit in the same row. Keep their collapsed presentation
     // aligned with a stable floor, rather than measuring a child and writing
@@ -68,7 +63,6 @@ struct SettingsView: View {
     private static let bottomSettingsCardCollapsedMinHeight: CGFloat = 176
 
     init(model: BridgeAppModel, updateController: AppUpdateController) {
-        RemoteImageCatalog.prewarm()
         self.model = model
         settings = model.settings
         launchAtLogin = model.launchAtLoginManager
@@ -81,9 +75,10 @@ struct SettingsView: View {
 
             Divider()
 
-            TabView {
+            TabView(selection: $selectedTab) {
                 generalTab
                     .tabItem { Label("连接", systemImage: "antenna.radiowaves.left.and.right") }
+                    .tag(0)
                 mappingTab
                     .tabItem {
                         Label(
@@ -91,10 +86,13 @@ struct SettingsView: View {
                             systemImage: settings.selectedDeviceProfile == .xiaomiRC003 ? "keyboard" : "slider.horizontal.3"
                         )
                     }
+                    .tag(1)
                 permissionsTab
                     .tabItem { Label("权限", systemImage: "lock.shield") }
+                    .tag(2)
                 supportedDevicesTab
                     .tabItem { Label("支持设备", systemImage: "list.bullet.rectangle") }
+                    .tag(3)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -299,7 +297,7 @@ struct SettingsView: View {
             statusRow("音频引擎", value: audioOutputDetail)
             HStack {
                 Button("刷新音频设备") { model.refreshAudioDevices() }
-                Link("获取 BlackHole", destination: URL(string: "https://existential.audio/blackhole/")!)
+                Link("获取官方 BlackHole", destination: URL(string: "https://existential.audio/blackhole/")!)
                 Spacer()
                 Button("发送 1 秒测试音") { model.sendTestTone() }
                     .disabled(!model.canSendTestTone)
@@ -308,6 +306,21 @@ struct SettingsView: View {
                 .font(.footnote)
                 .foregroundColor(.secondary)
             Text("应用只把 RC003 语音写到所选设备，不修改系统默认输入或输出；测试音在内存生成、低音量、固定频率且不落盘，RC003 语音进行中时不可用。")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+
+            Divider()
+            Text("豆包输入法兼容")
+                .font(.headline)
+            statusRow("兼容虚拟麦克风", value: model.compatibilityAudioStatus)
+            HStack {
+                Button("选择 CodexWand BlackHole 2ch") {
+                    model.selectCodexWandBlackHoleDevice()
+                }
+                .disabled(!model.hasCodexWandBlackHoleDevice)
+                Button("打开安装说明") { model.openCompatibilityDriverInstructions() }
+            }
+            Text("豆包会过滤普通 Virtual 类型设备。DMG 内的兼容驱动独立安装并以 USB 类型上报，不修改或覆盖官方 BlackHole。")
                 .font(.footnote)
                 .foregroundColor(.secondary)
 
@@ -475,6 +488,7 @@ struct SettingsView: View {
                     variant: settings.xiaomiRemoteVariant
                 )
                     .frame(width: 210)
+                    .frame(maxHeight: .infinity, alignment: .top)
 
                 Divider()
 
@@ -488,17 +502,32 @@ struct SettingsView: View {
                                 .foregroundColor(.secondary)
                         }
                         Spacer()
+                        Button {
+                            if showSelectedActionDiagnostics {
+                                showSelectedActionDiagnostics = false
+                            } else {
+                                testSelectedAction()
+                            }
+                        } label: {
+                            Label(
+                                "测试动作",
+                                systemImage: showSelectedActionDiagnostics ? "eye.slash" : "play.circle"
+                            )
+                        }
                         Button("导入") { importConfiguration() }
                         Button("导出") { exportConfiguration() }
                         Button("恢复默认") {
                             if model.resetButtonBindings() {
                                 selectedRemoteButton = .ok
+                                showSelectedActionDiagnostics = false
                                 model.refreshCodexDiagnostic(for: .ok)
                             }
                         }
                     }
 
-                    selectedActionDiagnostics
+                    if showSelectedActionDiagnostics {
+                        selectedActionDiagnostics
+                    }
 
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -511,17 +540,25 @@ struct SettingsView: View {
                             .padding(.trailing, 4)
                         }
                         .onChange(of: selectedRemoteButton) { button in
+                            showSelectedActionDiagnostics = false
                             model.refreshCodexDiagnostic(for: button)
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 proxy.scrollTo(button.id, anchor: .center)
                             }
                         }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(4)
-        .onAppear { model.refreshCodexDiagnostic(for: selectedRemoteButton) }
+        .onAppear {
+            showSelectedActionDiagnostics = false
+            model.refreshCodexDiagnostic(for: selectedRemoteButton)
+        }
         .sheet(item: $recordingRemoteButton) { button in
             ShortcutRecorderView(
                 button: button,
@@ -565,7 +602,6 @@ struct SettingsView: View {
                             .lineLimit(2)
                     }
                     Spacer()
-                    Button("测试当前动作") { testSelectedAction() }
                     if selectedCodexCommand != nil {
                         Button("快捷键设置") { model.openCodexKeyboardShortcutSettings() }
                         Button("重启并验证") {
@@ -653,6 +689,7 @@ struct SettingsView: View {
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         model.testButtonBinding(for: selectedRemoteButton)
+        showSelectedActionDiagnostics = true
     }
 
     private var djiControlsTab: some View {
@@ -717,6 +754,16 @@ struct SettingsView: View {
             Menu {
                 if button == .microphone {
                     Button("硬件 Fn（默认语音）") { setBinding(.hardwareFn, for: button) }
+                    if installedBundleIdentifiers.contains(PresetApplication.codex.bundleIdentifier) {
+                        Divider()
+                        Button("Codex 语音对话") {
+                            setBinding(.hostCommand(.codex(.startVoiceMode)), for: button)
+                        }
+                        Button("Codex 听写") {
+                            setBinding(.hostCommand(.codex(.startDictation)), for: button)
+                        }
+                    }
+                    Divider()
                     Button("禁用") { setBinding(.preset(.disabled), for: button) }
                 } else {
                     if installedBundleIdentifiers.contains(PresetApplication.codex.bundleIdentifier) {
@@ -821,6 +868,7 @@ struct SettingsView: View {
 
     private func setBinding(_ binding: ButtonBinding, for button: RemoteButton) {
         _ = model.setButtonBinding(binding, for: button)
+        showSelectedActionDiagnostics = false
         if selectedRemoteButton == button {
             model.refreshCodexDiagnostic(for: button)
         }
@@ -858,6 +906,7 @@ struct SettingsView: View {
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if model.importConfiguration(from: url) {
+            showSelectedActionDiagnostics = false
             model.refreshCodexDiagnostic(for: selectedRemoteButton)
         }
     }
@@ -945,7 +994,7 @@ struct SettingsView: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
-                    Text("目录展示已适配和计划支持的设备；模块存在不等于当前平台已实现，也不代表设备已连接。")
+                    Text("目录展示已适配和计划支持的设备；模块存在不等于设备已连接。")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
@@ -990,21 +1039,6 @@ struct SettingsView: View {
                 Text(profile.support.notes)
                     .font(.footnote)
                     .foregroundColor(.secondary)
-
-                Divider()
-                catalogSectionTitle("平台状态")
-                ForEach(profile.platforms) { platform in
-                    HStack(alignment: .top) {
-                        Text(platform.platform.displayName)
-                            .frame(width: 76, alignment: .leading)
-                        Text(platform.status.displayName)
-                            .frame(width: 64, alignment: .leading)
-                            .foregroundColor(.secondary)
-                        Text(platform.notes)
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
-                    }
-                }
 
                 catalogSectionTitle("连接与传输")
                 ForEach(Array(profile.transports.enumerated()), id: \.offset) { _, transport in
@@ -1519,17 +1553,18 @@ private struct RemoteControlDiagram: View {
     let variant: XiaomiRemoteVariant
 
     var body: some View {
-        VStack(spacing: 6) {
-            GeometryReader { geometry in
+        GeometryReader { available in
+            let captionHeight: CGFloat = 24
+            let imageHeight = min(426, max(1, available.size.height - captionHeight))
+            let imageScale = imageHeight / 426
+
+            VStack(spacing: 6) {
                 ZStack {
                     if let photo = RemoteImageCatalog.image(for: variant) {
                         Image(nsImage: photo)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
-                            .frame(
-                                width: geometry.size.width,
-                                height: geometry.size.height
-                            )
+                            .frame(width: 210, height: 426)
                     } else {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .fill(Color.secondary.opacity(0.10))
@@ -1544,19 +1579,25 @@ private struct RemoteControlDiagram: View {
                         rc003Hotspots
                     }
                 }
-            }
-            .frame(width: 210, height: 426)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(Color.secondary.opacity(0.20), lineWidth: 1)
-            )
+                .frame(width: 210, height: 426)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(Color.secondary.opacity(0.20), lineWidth: 1)
+                )
+                .scaleEffect(imageScale, anchor: .top)
+                .frame(width: 210, height: imageHeight, alignment: .top)
 
-            Text("点击实物按键定位映射；包括语音键在内均可自定义快捷键。")
-                .font(.system(size: 10))
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
+                Text("点击实物按键定位映射；包括语音键在内均可自定义快捷键。")
+                    .font(.system(size: 10))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(width: 210)
+            }
+            .frame(width: 210, height: available.size.height, alignment: .top)
         }
+        .frame(width: 210)
+        .frame(maxHeight: .infinity)
     }
 
     @ViewBuilder
