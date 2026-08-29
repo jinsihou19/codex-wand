@@ -268,16 +268,19 @@ private final class XiaomiRemoteBridgeAppDelegate: NSObject, NSApplicationDelega
             hostingController.sizingOptions = []
         }
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 800, height: 650),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            contentRect: NSRect(x: 0, y: 0, width: 1_180, height: 780),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         window.title = "Codex 魔杖"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = NSColor(calibratedRed: 0.045, green: 0.052, blue: 0.058, alpha: 1)
         window.contentViewController = hostingController
         window.delegate = self
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 800, height: 650)
+        window.minSize = NSSize(width: 1_030, height: 680)
         window.setFrameAutosaveName("CodexWandSettings")
         window.center()
         return NSWindowController(window: window)

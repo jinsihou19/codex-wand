@@ -29,7 +29,7 @@ The product combines device-specific BLE / HID / ATVV handling with transparent 
 - The current Swift package targets macOS 12 Monterey or newer and supports Apple Silicon and Intel builds.
 - Permissions include Bluetooth, Input Monitoring, Accessibility, and optionally Microphone for Mac Fn compatibility.
 - The app can show verified connection, HID, bridge, decoded-audio, queued-audio, and playback states; it cannot verify whether a third-party input method consumed or committed the audio.
-- Existing product behavior and terminology must remain intact in this design pass; the Demo is a visual-only proposal and does not replace the SwiftUI implementation.
+- The production SwiftUI settings window uses the Voice Control Room design system while preserving existing product behavior, terminology, and verified-state boundaries.
 - [Open decision] Whether a production redesign may raise the minimum OS target to adopt macOS 26 Liquid Glass APIs, or must preserve macOS 12 compatibility with a visually compatible fallback.
 
 ## Brand Commitments

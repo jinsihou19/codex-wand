@@ -527,6 +527,9 @@ check(
         activeAudioSnapshot.queued.bufferCount == 1 &&
         activeAudioSnapshot.decoded.isRecent &&
         activeAudioSnapshot.decoded.peakDBFS != nil &&
+        activeAudioSnapshot.decoded.peakMeterValue > activeAudioSnapshot.decoded.meterValue &&
+        activeAudioSnapshot.decoded.responsiveMeterValue > activeAudioSnapshot.decoded.meterValue &&
+        activeAudioSnapshot.decoded.responsiveMeterValue < activeAudioSnapshot.decoded.peakMeterValue &&
         activeAudioSnapshot.playbackState == .waiting,
     "audio diagnostics distinguish decoded PCM from an output queue watermark"
 )
@@ -541,7 +544,9 @@ diagnosticsTime += 1_100_000_000
 let staleAudioSnapshot = audioDiagnostics.snapshot()
 check(
     !staleAudioSnapshot.decoded.isRecent &&
-        staleAudioSnapshot.decoded.meterValue == 0,
+        staleAudioSnapshot.decoded.meterValue == 0 &&
+        staleAudioSnapshot.decoded.peakMeterValue == 0 &&
+        staleAudioSnapshot.decoded.responsiveMeterValue == 0,
     "audio diagnostics expire stale PCM levels without retaining audio"
 )
 let timeoutAudioSession = audioDiagnostics.beginSession()

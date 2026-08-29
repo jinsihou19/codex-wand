@@ -130,7 +130,17 @@ struct AudioLevelSnapshot: Equatable {
 
     var meterValue: Double {
         guard let rmsDBFS, isRecent else { return 0 }
-        return min(1, max(0, (rmsDBFS + 60) / 60))
+        return Self.normalizedMeterValue(dbfs: rmsDBFS)
+    }
+
+    var peakMeterValue: Double {
+        guard let peakDBFS, isRecent else { return 0 }
+        return Self.normalizedMeterValue(dbfs: peakDBFS)
+    }
+
+    /// RMS represents sustained loudness; peak keeps syllable attacks visible.
+    var responsiveMeterValue: Double {
+        meterValue * 0.35 + peakMeterValue * 0.65
     }
 
     var isRecent: Bool {
@@ -141,6 +151,10 @@ struct AudioLevelSnapshot: Equatable {
     var levelText: String {
         guard let rmsDBFS, let peakDBFS else { return "—" }
         return String(format: "%.0f / %.0f dBFS", rmsDBFS, peakDBFS)
+    }
+
+    private static func normalizedMeterValue(dbfs: Double) -> Double {
+        min(1, max(0, (dbfs + 60) / 60))
     }
 }
 

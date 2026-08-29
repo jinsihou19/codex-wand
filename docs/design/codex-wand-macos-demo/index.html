@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f5f7">
+  <meta name="theme-color" content="#0c0e0f">
   <title>Codex 魔杖 · macOS UI Demo</title>
   <style>
     :root {
@@ -392,10 +392,6 @@
     .mapping-list-panel { min-width: 0; overflow: hidden; }
     .mapping-list-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 15px 11px; }
     .mapping-list-head .button { flex: 0 0 auto; }
-    .mapping-summary { display: flex; align-items: center; gap: 9px; min-height: 34px; margin: 0 15px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--blue) 20%, var(--hairline)); border-radius: 8px; background: color-mix(in srgb, var(--blue) 5%, var(--surface)); }
-    .mapping-summary strong { font-size: 11px; font-weight: 650; }
-    .mapping-summary .status-text { margin-right: auto; font-size: 10px; }
-    .mapping-summary .keycap { min-height: 21px; padding: 0 6px; font-size: 9px; }
     .mapping-list { margin-top: 11px; border-top: 1px solid var(--hairline); }
     .mapping-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 47px; padding: 0 15px; border-bottom: 1px solid var(--hairline); transition: background-color .18s ease; }
     .mapping-row.selected { background: color-mix(in srgb, var(--blue) 7%, transparent); }
@@ -467,13 +463,224 @@
       .instrument:nth-child(4) { border-top: 1px solid var(--hairline); }
     }
 
+    @media (max-width: 720px) {
+      body { min-width: 0; padding: 0; }
+      .demo-window { width: 100%; height: 100vh; min-height: 600px; border: 0; border-radius: 0; box-shadow: none; }
+      .toolbar { gap: 8px; padding: 0 10px; }
+      .toolbar-title { min-width: 0; }
+      .toolbar-title span { display: none; }
+      .search { width: 124px; }
+      .shell-content, .shell-content.sidebar-hidden { grid-template-columns: minmax(0, 1fr); }
+      .shell-content.sidebar-hidden .sidebar { display: none; }
+      .sidebar { display: block; max-height: 106px; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--hairline); overflow: hidden; }
+      .sidebar-heading, .device-mini, .sidebar-foot { display: none; }
+      .nav-section { display: flex; gap: 4px; margin-top: 0; }
+      .nav-section + .nav-section { margin-top: 4px; }
+      .nav-label { display: none; }
+      .nav-item { flex: 1 1 0; justify-content: center; min-height: 31px; padding: 0 6px; font-size: 10px; }
+      .nav-item .nav-badge { display: none; }
+      .main-inner { padding: 22px 18px 30px; }
+      .page-head { flex-direction: column; margin-bottom: 16px; }
+      .page-head-actions { width: 100%; margin-left: 0; padding-top: 0; }
+      .device-strip { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; }
+      .device-photo { width: 48px; height: 48px; }
+      .device-actions { grid-column: 1 / -1; justify-content: flex-end; }
+      .mapping-layout { display: flex; flex-direction: column; }
+      .mapping-list-panel { order: 1; width: 100%; }
+      .remote-panel { order: 2; width: 100%; }
+      .remote-stage { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+      .remote-large { min-height: 250px; padding-bottom: 0; border-right: 1px solid var(--hairline); border-bottom: 0; }
+      .remote-large img { width: 64px; height: 218px; }
+      .remote-key-grid { align-content: center; }
+      .mapping-row { grid-template-columns: 34px minmax(0, 1fr) 42%; padding-right: 10px; padding-left: 10px; }
+      .mapping-row .action-select { min-width: 0; max-width: none; }
+      .mapping-row .action-select span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mapping-footer { align-items: flex-start; flex-direction: column; gap: 4px; }
+    }
+
+    /* Voice Control Room · DJI Vibe-inspired visual refactor */
+    html.dark {
+      --desktop: #080a0b;
+      --window: #0c0e0f;
+      --window-chrome: rgba(13, 16, 17, .92);
+      --surface: #0b0d0e;
+      --surface-raised: rgba(255, 255, 255, .052);
+      --surface-muted: rgba(255, 255, 255, .075);
+      --surface-tint: rgba(89, 232, 173, .11);
+      --ink: #edf3f0;
+      --ink-secondary: #96a29e;
+      --ink-tertiary: #68736f;
+      --hairline: rgba(225, 244, 236, .09);
+      --hairline-strong: rgba(225, 244, 236, .17);
+      --blue: #59e8ad;
+      --blue-dark: #78f1c0;
+      --green: #59e8ad;
+      --amber: #f2ad4d;
+      --red: #ff6767;
+      --shadow: 0 38px 100px rgba(0, 0, 0, .62), 0 8px 24px rgba(0, 0, 0, .38);
+      --radius-window: 18px;
+      --radius-panel: 18px;
+      --radius-control: 10px;
+    }
+
+    html.dark body {
+      background:
+        radial-gradient(circle at 12% 2%, rgba(67, 191, 148, .12), transparent 28%),
+        radial-gradient(circle at 88% 100%, rgba(40, 115, 103, .09), transparent 32%),
+        #060809;
+    }
+    html.dark .demo-window { border-color: rgba(201, 238, 224, .12); }
+    html.dark .main {
+      background-color: var(--surface);
+      background-image:
+        linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px),
+        radial-gradient(circle at 82% 8%, rgba(89,232,173,.045), transparent 30%);
+      background-size: 34px 34px, 34px 34px, auto;
+    }
+    html.dark .sidebar { background: #101314; }
+    html.dark .titlebar, html.dark .toolbar { border-color: rgba(225,244,236,.075); }
+    html.dark .app-mark {
+      color: #07100d;
+      background: var(--green);
+      box-shadow: 0 0 22px rgba(89,232,173,.2);
+    }
+    html.dark .app-mark svg { color: #07100d; }
+    html.dark .nav-item.active {
+      color: var(--ink);
+      background: rgba(89,232,173,.09);
+      box-shadow: inset 2px 0 0 var(--green);
+    }
+    html.dark .nav-item.active .nav-badge { color: var(--green); }
+    html.dark .panel,
+    html.dark .instrument-band,
+    html.dark .device-strip,
+    html.dark .remote-panel,
+    html.dark .mapping-list-panel,
+    html.dark .audio-panel,
+    html.dark .device-table {
+      border-color: var(--hairline);
+      background: rgba(255,255,255,.048);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.018);
+    }
+    html.dark .button.primary {
+      border-color: var(--green);
+      background: var(--green);
+      color: #07110d;
+      box-shadow: 0 0 18px rgba(89,232,173,.16);
+    }
+    html.dark .button.primary:hover { border-color: #7af2c3; background: #7af2c3; }
+    html.dark .switch.on { background: var(--green); }
+    html.dark .device-photo,
+    html.dark .device-mini img,
+    html.dark .remote-large { background: rgba(255,255,255,.9); }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 9px;
+      color: var(--green);
+      font: 700 9px/1 var(--mono);
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before { width: 18px; height: 1px; background: currentColor; content: ""; }
+    .page-head h1 { font-size: clamp(28px, 3.4vw, 38px); }
+    .page-head p { font-size: 12px; }
+
+    .signal-panel { position: relative; overflow: hidden; margin-bottom: 20px; }
+    .signal-panel::after {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 58% 28%, rgba(89,232,173,.07), transparent 44%);
+      pointer-events: none;
+      content: "";
+    }
+    .signal-head {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 19px 21px 10px;
+    }
+    .signal-head h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+    .signal-head p { margin: 5px 0 0; color: var(--ink-secondary); font-size: 10px; }
+    .signal-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--green);
+      font: 700 9px/1 var(--mono);
+      letter-spacing: .12em;
+    }
+    .waveform {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 126px;
+      padding: 8px 22px 16px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .wave-bar {
+      flex: 1 1 0;
+      height: calc(var(--h) * 1%);
+      min-height: 4px;
+      max-height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(to top, rgba(89,232,173,.3), var(--green));
+      box-shadow: 0 0 8px rgba(89,232,173,.1);
+      transform-origin: center;
+      animation: signal-breathe 1.8s ease-in-out infinite alternate;
+      animation-delay: calc(var(--i) * -38ms);
+    }
+    .wave-bar:nth-child(9n), .wave-bar:nth-child(13n) {
+      background: linear-gradient(to top, rgba(242,173,77,.25), var(--amber));
+    }
+    @keyframes signal-breathe { to { transform: scaleY(.74); opacity: .76; } }
+
+    .signal-stats { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr); }
+    .signal-stat { min-width: 0; padding: 14px 20px 16px; }
+    .signal-stat + .signal-stat { border-left: 1px solid var(--hairline); }
+    .signal-stat span { display: block; color: var(--ink-tertiary); font: 700 8px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+    .signal-stat strong { display: block; overflow: hidden; margin-top: 8px; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .signal-stat strong em { margin-left: 3px; color: var(--ink-tertiary); font: 500 9px var(--mono); }
+
+    html.dark .instrument-band { background: rgba(255,255,255,.036); }
+    html.dark .instrument-grid { border-top: 1px solid var(--hairline); }
+    html.dark .meter { background: rgba(255,255,255,.06); }
+    html.dark .bridge-row {
+      border-color: rgba(89,232,173,.18);
+      background: rgba(89,232,173,.055);
+    }
+    html.dark .live-state,
+    html.dark .status-text,
+    html.dark .mono,
+    html.dark .log-row time { font-family: var(--mono); }
+
+    @media (max-width: 900px) {
+      .signal-stats { grid-template-columns: repeat(2, 1fr); }
+      .signal-stat:nth-child(3) { border-top: 1px solid var(--hairline); border-left: 0; }
+      .signal-stat:nth-child(4) { border-top: 1px solid var(--hairline); }
+    }
+
+    @media (max-width: 720px) {
+      .waveform { gap: 2px; height: 104px; padding-inline: 14px; }
+      .signal-head { padding-inline: 15px; }
+      .signal-stat { padding-inline: 14px; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
     }
   </style>
 </head>
 <body>
-<!-- THESIS: Turn a fragile voice bridge into a calm macOS calibration console; refuse the dashboard pile of equal cards. OWN-WORLD: system light/dark surfaces, a Liquid Glass navigation layer, content-layer panels, one blue action accent, and instrument-like rails for verified state. STORY: the user sees the connected device, sweeps the bridge path, then acts on the one state that needs attention. FIRST VIEWPORT: sidebar at left; toolbar above; device strip, four-state chain, connection path, live log, and bridge toggle in the first scroll. FORM: calibrated instrument console; fourth grounded direction; seed f4c92e3c. FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance. -->
+<!-- THESIS: Codex 魔杖是一间低照度语音控制室，而不是通用 macOS 设置页。 OWN-WORLD: 暗色工作台、薄荷绿状态灯、等宽技术标签、实时波形；亮色只传递状态与动作。 STORY: 先确认设备在线，再看声音进入链路，最后处理映射或权限。 FORM: Voice Control Room. -->
   <svg class="icon-sprite" aria-hidden="true" width="0" height="0" style="position:absolute">
     <defs>
       <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
@@ -507,7 +714,7 @@
   <section class="demo-window" aria-label="Codex 魔杖 macOS UI Demo">
     <header class="titlebar">
       <div class="traffic-lights" aria-hidden="true"><span class="close"></span><span class="minimize"></span><span class="zoom"></span></div>
-      <div class="window-title">Codex 魔杖</div>
+      <div class="window-title">Codex 魔杖 · Voice Control Room</div>
     </header>
 
     <div class="app-shell">
@@ -519,7 +726,7 @@
           <svg><use href="#i-search"></use></svg>
           <input id="search-input" type="search" placeholder="搜索设置" autocomplete="off">
         </label>
-        <button class="icon-button" id="appearance-toggle" aria-label="切换外观" title="切换外观"><svg id="appearance-icon"><use href="#i-moon"></use></svg></button>
+        <button class="icon-button" id="appearance-toggle" aria-label="切换外观" title="切换外观"><svg id="appearance-icon"><use href="#i-sun"></use></svg></button>
         <button class="icon-button" id="more-button" aria-label="更多操作" title="更多操作"><svg><use href="#i-more"></use></svg></button>
       </div>
 
@@ -527,7 +734,7 @@
         <aside class="sidebar" aria-label="设置导航">
           <div class="sidebar-heading">
             <div class="app-mark"><svg><use href="#i-remote"></use></svg></div>
-            <div><strong>Codex 魔杖</strong><small>本机语音桥接</small></div>
+            <div><strong>Codex 魔杖</strong><small>VOICE CONTROL ROOM</small></div>
           </div>
 
           <nav class="nav-section" aria-label="主要设置">
@@ -563,7 +770,7 @@
     const overviewView = () => `
       <div class="main-inner view">
         <div class="page-head">
-          <div><h1>设备中心</h1><p>从连接到语音输出，每一跳都只显示应用能够确认的真实状态。</p></div>
+          <div><div class="eyebrow">Live Control Room</div><h1>让声音进入工作流</h1><p>握住遥控器开口说话；从实体按键到 Codex，每一跳都只显示应用能够确认的真实状态。</p></div>
           <div class="page-head-actions"><button class="button" data-action="refresh">${icon('refresh')}<span>重新检查</span></button><button class="button primary" data-action="open-mapping">${icon('keyboard')}<span>配置按键</span></button></div>
         </div>
 
@@ -573,8 +780,18 @@
           <div class="device-actions"><button class="button subtle" data-action="reconnect">${icon('refresh')}<span>立即重连</span></button><button class="icon-button" aria-label="设备更多操作" title="设备更多操作">${icon('ellipsis')}</button></div>
         </section>
 
-        <section class="instrument-band" aria-labelledby="chain-heading">
-          <div class="band-heading"><div><h2 id="chain-heading">当前链路</h2><p>四个关键节点正在交叉确认</p></div><span class="live-state"><i class="dot green"></i><span id="bridge-label">桥接已启用</span></span></div>
+        <section class="instrument-band signal-panel" aria-labelledby="chain-heading">
+          <div class="signal-head"><div><h2 id="chain-heading">实时输入信号</h2><p>RC003 · ATVV PCM · 本机处理</p></div><span class="signal-live"><i class="dot green"></i><span id="bridge-label">LIVE INPUT</span></span></div>
+          <div class="waveform" aria-label="实时输入信号波形">
+            ${[28,42,18,52,68,35,74,48,88,58,32,64,92,54,76,38,61,82,47,96,69,43,78,57,35,66,84,51,72,40,59,90,63,36,75,49,87,55,31,68,46,80,62,39,71,53,86,44].map((height, index) => `<i class="wave-bar" style="--h:${height};--i:${index}"></i>`).join('')}
+          </div>
+          <div class="signal-stats">
+            <div class="signal-stat"><span>Peak</span><strong>−8.4 <em>dBFS</em></strong></div>
+            <div class="signal-stat"><span>Format</span><strong>16 kHz <em>PCM</em></strong></div>
+            <div class="signal-stat"><span>Voice Key</span><strong>Ctrl + 左 Win</strong></div>
+            <div class="signal-stat"><span>Output</span><strong>BlackHole <em>2ch</em></strong></div>
+          </div>
+          <div class="band-heading"><div><h2>当前链路</h2><p>四个关键节点正在交叉确认</p></div><span class="live-state"><i class="dot green"></i>桥接已启用</span></div>
           <div class="instrument-grid">
             <div class="instrument"><div class="label"><span>蓝牙</span>${icon('bluetooth')}</div><strong>已连接</strong><small>BLE · 信号稳定</small><div class="meter"><span style="--level: .96"></span></div></div>
             <div class="instrument"><div class="label"><span>HID 监听</span>${icon('keyboard')}</div><strong>监听中</strong><small>原始按键已接管</small><div class="meter blue"><span style="--level: .86"></span></div></div>
@@ -619,7 +836,7 @@
         <div class="mapping-toolbar"><div><strong>启用自定义按键映射</strong><span>优先独占 RC003；系统不允许独占时自动使用兼容监听。</span></div><button class="switch on" role="switch" aria-checked="true" aria-label="启用自定义按键映射" data-action="toggle-mapping"></button></div>
         <div class="mapping-layout">
           <section class="remote-panel"><h2>遥控器</h2><p>点击按键定位到右侧</p><div class="remote-stage"><div class="remote-large"><img src="../../../Resources/RC003-remote-photo.png" alt="小米遥控器 2 Pro"></div><div class="remote-key-grid"><button class="remote-key active" data-key="语音"><strong>语音</strong></button><button class="remote-key" data-key="电源"><strong>电源</strong></button><button class="remote-key" data-key="上"><strong>上</strong></button><button class="remote-key" data-key="下"><strong>下</strong></button><button class="remote-key" data-key="左"><strong>左</strong></button><button class="remote-key" data-key="右"><strong>右</strong></button><button class="remote-key" data-key="确定"><strong>确定</strong></button><button class="remote-key" data-key="返回"><strong>返回</strong></button><button class="remote-key" data-key="主页"><strong>主页</strong></button><button class="remote-key" data-key="菜单"><strong>菜单</strong></button><button class="remote-key" data-key="音量+"><strong>音量 +</strong></button><button class="remote-key" data-key="音量−"><strong>音量 −</strong></button><button class="remote-key" data-key="TV"><strong>TV</strong></button></div></div></section>
-          <section class="mapping-list-panel"><div class="mapping-list-head"><div><h2>按键动作</h2><p>每一行都可以直接修改当前绑定</p></div><button class="button" data-action="test-action">${icon('arrow')}<span>测试当前动作</span></button></div><div class="mapping-summary"><strong id="selected-key-title">语音</strong><span class="status-text"><i class="dot green"></i>已启用</span><span class="keycap" id="selected-keycap">Ctrl + 左 Win</span></div><div class="mapping-list">
+          <section class="mapping-list-panel"><div class="mapping-list-head"><div><h2>按键动作</h2><p>每一行都可以直接修改当前绑定</p></div><button class="button" data-action="test-action">${icon('arrow')}<span>测试当前动作</span></button></div><div class="mapping-list">
             <div class="mapping-row selected" data-key="语音"><span class="row-key">${icon('mic')}</span><div class="row-copy"><strong>语音</strong><small>按住 · HID 0x80</small></div><button class="action-select" data-action="choose-action"><span>Codex 语音对话 · Ctrl + 左 Win</span>${icon('arrow')}</button></div>
             <div class="mapping-row" data-key="电源"><span class="row-key">电源</span><div class="row-copy"><strong>电源</strong><small>HID 0x81</small></div><button class="action-select" data-action="choose-action"><span>Escape</span>${icon('arrow')}</button></div>
             <div class="mapping-row" data-key="上"><span class="row-key">上</span><div class="row-copy"><strong>上</strong><small>HID 0x82</small></div><button class="action-select" data-action="choose-action"><span>上方向键</span>${icon('arrow')}</button></div>
@@ -668,21 +885,6 @@
     const toastMessage = document.getElementById('toast-message');
     let currentView = 'overview';
     let toastTimer;
-    const mappingBindings = {
-      '语音': { cap: 'Ctrl + 左 Win', action: 'Codex 语音对话 · Ctrl + 左 Win' },
-      '电源': { cap: 'Escape', action: 'Escape' },
-      '上': { cap: '↑', action: '上方向键' },
-      '下': { cap: '↓', action: '下方向键' },
-      '左': { cap: '←', action: '左方向键' },
-      '右': { cap: '→', action: '右方向键' },
-      '确定': { cap: 'Return', action: 'Return' },
-      '返回': { cap: 'Backspace', action: 'Backspace' },
-      '主页': { cap: '左 Win', action: '显示桌面 · 左 Win' },
-      '菜单': { cap: 'Shift + F10', action: '上下文菜单 · Shift + F10' },
-      'TV': { cap: 'Command + Tab', action: '切换应用 · Command + Tab' },
-      '音量+': { cap: 'Vol+', action: '系统音量 +' },
-      '音量−': { cap: 'Vol−', action: '系统音量 −' }
-    };
 
     function showToast(message) {
       toastMessage.textContent = message;
@@ -700,13 +902,8 @@
     }
 
     function selectMappingKey(keyName) {
-      const binding = mappingBindings[keyName] || { cap: '—', action: '未映射' };
       document.querySelectorAll('.remote-key').forEach(item => item.classList.toggle('active', item.dataset.key === keyName));
       document.querySelectorAll('.mapping-row').forEach(item => item.classList.toggle('selected', item.dataset.key === keyName));
-      const title = document.getElementById('selected-key-title');
-      const cap = document.getElementById('selected-keycap');
-      if (title) title.textContent = keyName;
-      if (cap) cap.textContent = binding.cap;
       const row = document.querySelector(`.mapping-row[data-key="${CSS.escape(keyName)}"]`);
       if (row) row.scrollIntoView({ block: 'nearest' });
     }
