@@ -128,6 +128,7 @@ for item in ARCHITECTURE.md ADDING_A_DEVICE.md; do
   ditto --norsrc --noextattr --noqtn --noacl \
     "$ROOT/docs/$item" "$SOURCE_DIR/docs/$item"
 done
+find "$SOURCE_DIR" -name .DS_Store -delete
 
 ditto -c -k --keepParent --norsrc --noextattr --noqtn --noacl \
   "$SOURCE_DIR" "$STAGING/$SOURCE_ARCHIVE"

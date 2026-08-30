@@ -1,6 +1,6 @@
 # Codex 魔杖发布流程
 
-`main` 的提交和 Pull Request 会运行仓库检查与 Swift 测试。推送 `v<version>` 标签后，Release workflow 会构建 Universal 应用、签名、公证并创建 GitHub Release。
+`main` 的提交和 Pull Request 会运行仓库检查与 Swift 测试，并上传 ad-hoc 签名的测试版 DMG。推送 `v<version>` 标签后，Release workflow 会构建 Universal 应用、签名、公证并创建 GitHub Release。
 
 ## 一次性配置
 

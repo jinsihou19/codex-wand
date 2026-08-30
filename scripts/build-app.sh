@@ -51,8 +51,7 @@ else
   )}"
   if [[ -z "$LOCAL_SIGNING_IDENTITY" ]] || \
      ! rg -Fq "\"$LOCAL_SIGNING_IDENTITY\"" <<<"$AVAILABLE_SIGNING_IDENTITIES"; then
-    print -u2 "A valid Apple Development signing identity is required for local builds"
-    exit 1
+    LOCAL_SIGNING_IDENTITY="-"
   fi
 fi
 
@@ -151,6 +150,9 @@ test -x "$SPARKLE_VERSION_DIR/Autoupdate"
 test -d "$SPARKLE_VERSION_DIR/Updater.app"
 
 HARDENED_RUNTIME=0
+if [[ "$RELEASE_SIGN" -eq 1 || "$LOCAL_SIGNING_IDENTITY" != "-" ]]; then
+  HARDENED_RUNTIME=1
+fi
 
 sign_sparkle_components() {
   local identity="$1"
@@ -172,7 +174,6 @@ sign_sparkle_components() {
 
 if [[ "$RELEASE_SIGN" -eq 1 ]]; then
   print "codesign identity: Developer ID Application (release)"
-  HARDENED_RUNTIME=1
   sign_sparkle_components "$LOCAL_SIGNING_IDENTITY" --timestamp
   codesign \
     --force \
@@ -181,9 +182,17 @@ if [[ "$RELEASE_SIGN" -eq 1 ]]; then
     --timestamp \
     --sign "$LOCAL_SIGNING_IDENTITY" \
     "$APP_DIR"
+elif [[ "$LOCAL_SIGNING_IDENTITY" = "-" ]]; then
+  print "codesign identity: ad-hoc"
+  sign_sparkle_components - --timestamp=none
+  codesign \
+    --force \
+    --entitlements "$ENTITLEMENTS" \
+    --sign - \
+    --timestamp=none \
+    "$APP_DIR"
 else
   print "codesign identity: $LOCAL_SIGNING_IDENTITY"
-  HARDENED_RUNTIME=1
   sign_sparkle_components "$LOCAL_SIGNING_IDENTITY"
   codesign \
     --force \

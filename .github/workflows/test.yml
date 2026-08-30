@@ -13,7 +13,7 @@ concurrency:
 jobs:
   test:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -27,7 +27,16 @@ jobs:
       - name: Run Swift package tests
         run: ./scripts/swift-test.sh
 
-      - name: Build Doubao-compatible audio driver
+      - name: Build test package
         run: |
-          ./scripts/build-codexwand-blackhole-driver.sh
-          ./scripts/verify-codexwand-blackhole-driver.sh --universal
+          ./scripts/build-dmg.sh
+          ./scripts/verify-dmg.sh
+
+      - name: Upload test package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Codex-Wand-macOS-${{ github.sha }}
+          path: |
+            dist/Codex 魔杖-*-测试版.dmg
+            dist/Codex 魔杖-*-测试版.dmg.sha256
+          if-no-files-found: error
