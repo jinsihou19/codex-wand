@@ -44,6 +44,7 @@ struct ShortcutRecorderView: View {
                 Spacer()
                 Button("取消", action: onCancel)
             }
+            .buttonStyle(ControlRoomActionButtonStyle())
         }
         .padding(24)
         .frame(width: 480)

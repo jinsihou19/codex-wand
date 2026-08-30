@@ -13,6 +13,8 @@ enum ControlRoomTheme {
     static let cyan = Color(red: 0.35, green: 0.77, blue: 0.92)
     static let amber = Color(red: 0.96, green: 0.68, blue: 0.28)
     static let red = Color(red: 0.96, green: 0.36, blue: 0.36)
+    static let buttonPrimary = mint
+    static let buttonSecondary = Color.white.opacity(0.14)
 }
 
 struct ControlRoomBackground: View {
@@ -149,19 +151,99 @@ struct ControlRoomSignalBars: View {
     }
 }
 
+enum ControlRoomButtonTone {
+    case primary
+    case secondary
+}
+
 struct ControlRoomActionButtonStyle: ButtonStyle {
-    var tint = ControlRoomTheme.mint
+    var tone: ControlRoomButtonTone = .secondary
+
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .semibold, design: .rounded))
-            .foregroundColor(Color.black.opacity(0.78))
+            .foregroundColor(foregroundColor)
             .padding(.horizontal, 14)
             .frame(height: 36)
-            .background(tint.opacity(configuration.isPressed ? 0.72 : 1))
+            .background(backgroundColor(configuration: configuration))
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(isEnabled ? 1 : 0.46)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+
+    private var foregroundColor: Color {
+        tone == .primary ? Color.black.opacity(0.78) : ControlRoomTheme.text
+    }
+
+    private func backgroundColor(configuration: Configuration) -> Color {
+        switch tone {
+        case .primary:
+            return ControlRoomTheme.buttonPrimary.opacity(configuration.isPressed ? 0.72 : 1)
+        case .secondary:
+            return ControlRoomTheme.buttonSecondary.opacity(configuration.isPressed ? 0.65 : 1)
+        }
+    }
+}
+
+struct ControlRoomCheckboxToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ControlRoomCheckbox(configuration: configuration)
+    }
+}
+
+private struct ControlRoomCheckbox: View {
+    let configuration: ToggleStyleConfiguration
+
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovering = false
+
+    var body: some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            HStack(spacing: 9) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(checkboxFill)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .stroke(checkboxStroke, lineWidth: 1)
+                    if configuration.isOn {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .heavy))
+                            .foregroundColor(Color.black.opacity(0.76))
+                    }
+                }
+                .frame(width: 20, height: 20)
+                .shadow(
+                    color: configuration.isOn ? ControlRoomTheme.mint.opacity(0.2) : .clear,
+                    radius: 5,
+                    x: 0,
+                    y: 2
+                )
+
+                configuration.label
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.46)
+        .onHover { isHovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: configuration.isOn)
+        .animation(.easeOut(duration: 0.12), value: isHovering)
+        .accessibilityValue(configuration.isOn ? "已选中" : "未选中")
+    }
+
+    private var checkboxFill: Color {
+        if configuration.isOn { return ControlRoomTheme.mint }
+        return Color.white.opacity(isHovering ? 0.1 : 0.055)
+    }
+
+    private var checkboxStroke: Color {
+        if configuration.isOn { return ControlRoomTheme.mint.opacity(0.9) }
+        return Color.white.opacity(isHovering ? 0.28 : 0.16)
     }
 }
 

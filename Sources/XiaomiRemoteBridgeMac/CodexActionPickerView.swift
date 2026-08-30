@@ -37,7 +37,7 @@ struct CodexActionPickerView: View {
                     }
                     Spacer()
                     Button("完成") { onCancel() }
-                        .buttonStyle(ControlRoomActionButtonStyle())
+                        .buttonStyle(ControlRoomActionButtonStyle(tone: .primary))
                         .keyboardShortcut(.cancelAction)
                 }
                 .padding(.horizontal, 24)

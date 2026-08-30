@@ -79,6 +79,136 @@ private struct VoicePathHelpButton: View {
     }
 }
 
+struct ControlRoomGainKnob: View {
+    @Binding var value: Double
+
+    private let range = AppSettings.gainDBRange
+    private let sweep = 270.0
+
+    private var normalizedValue: Double {
+        (value - range.lowerBound) / (range.upperBound - range.lowerBound)
+    }
+
+    private var pointerAngle: Angle {
+        .degrees(-135 + normalizedValue * sweep)
+    }
+
+    var body: some View {
+        HStack(spacing: 24) {
+            ZStack {
+                ForEach(0...20, id: \.self) { tick in
+                    let isMajor = tick.isMultiple(of: 5)
+                    Capsule()
+                        .fill(
+                            tick <= Int(value.rounded())
+                                ? ControlRoomTheme.mint.opacity(isMajor ? 0.95 : 0.62)
+                                : ControlRoomTheme.secondary.opacity(isMajor ? 0.42 : 0.22)
+                        )
+                        .frame(width: isMajor ? 2 : 1, height: isMajor ? 10 : 6)
+                        .offset(y: -57)
+                        .rotationEffect(.degrees(-135 + Double(tick) / 20 * sweep))
+                }
+
+                Circle()
+                    .fill(ControlRoomTheme.canvas.opacity(0.9))
+                    .frame(width: 96, height: 96)
+                    .shadow(color: .black.opacity(0.55), radius: 12, x: 0, y: 8)
+
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.2),
+                                ControlRoomTheme.panelStrong,
+                                Color.black.opacity(0.38)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 84, height: 84)
+                    .overlay {
+                        Circle()
+                            .stroke(Color.white.opacity(0.1), lineWidth: 1)
+                    }
+
+                Circle()
+                    .fill(ControlRoomTheme.panel)
+                    .frame(width: 60, height: 60)
+                    .overlay {
+                        Circle()
+                            .stroke(Color.black.opacity(0.35), lineWidth: 1)
+                    }
+
+                Capsule()
+                    .fill(ControlRoomTheme.mint)
+                    .frame(width: 3, height: 22)
+                    .offset(y: -25)
+                    .rotationEffect(pointerAngle)
+                    .shadow(color: ControlRoomTheme.mint.opacity(0.28), radius: 4, x: 0, y: 2)
+            }
+            .frame(width: 132, height: 132)
+            .contentShape(Circle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { gesture in
+                        if let selectedValue = Self.value(
+                            at: gesture.location,
+                            size: 132
+                        ) {
+                            setValue(selectedValue)
+                        }
+                    }
+            )
+            .onTapGesture(count: 2) {
+                setValue(0)
+            }
+            .accessibilityElement()
+            .accessibilityLabel("输出增益")
+            .accessibilityValue("正 \(Int(value.rounded())) 分贝")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: setValue(value + 1)
+                case .decrement: setValue(value - 1)
+                @unknown default: break
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 7) {
+                Text("输出增益")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundColor(ControlRoomTheme.secondary)
+                Text("+\(Int(value.rounded())) dB")
+                    .font(.system(size: 26, weight: .bold, design: .monospaced))
+                    .foregroundColor(ControlRoomTheme.text)
+                Text("沿刻度拖动 · 双击归零")
+                    .font(.system(size: 9, weight: .medium, design: .rounded))
+                    .foregroundColor(ControlRoomTheme.secondary.opacity(0.8))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .background(ControlRoomTheme.canvas.opacity(0.42))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func setValue(_ proposedValue: Double) {
+        value = min(max(proposedValue.rounded(), range.lowerBound), range.upperBound)
+    }
+
+    static func value(at location: CGPoint, size: CGFloat) -> Double? {
+        let center = size / 2
+        let dx = location.x - center
+        let dy = location.y - center
+        guard hypot(dx, dy) > 12 else { return nil }
+
+        let angle = Double(atan2(dx, -dy) * 180 / .pi)
+        let clampedAngle = min(max(angle, -135), 135)
+        return ((clampedAngle + 135) / 270 * 20).rounded()
+    }
+}
+
 // THESIS: Codex 魔杖是一间可验证每一跳状态的语音控制室，而不是通用设置表单。
 // OWN-WORLD: 低照度石墨画布、薄荷绿实时状态、青色链路信息、等宽测量值与连续圆角设备面板。
 // STORY: 用户先确认当前设备，再观察声音进入链路，最后处理映射、权限或设备支持。
@@ -117,28 +247,23 @@ struct SettingsView: View {
                         .padding(.bottom, 30)
                         .transition(.opacity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(
-            minWidth: 1_030,
-            idealWidth: 1_180,
-            maxWidth: .infinity,
-            minHeight: 680,
-            idealHeight: 780,
-            maxHeight: .infinity
-        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .foregroundColor(ControlRoomTheme.text)
         .tint(ControlRoomTheme.mint)
         .preferredColorScheme(.dark)
         .groupBoxStyle(ControlRoomGroupBoxStyle())
+        .buttonStyle(ControlRoomActionButtonStyle())
+        .toggleStyle(ControlRoomCheckboxToggleStyle())
     }
 
     @ViewBuilder
     private var workspaceContent: some View {
         switch selectedTab {
         case 1: mappingTab
-        case 2: deviceTab
         case 3: permissionsTab
         case 4: settingsTab
         case 5: voiceLinkTab
@@ -184,11 +309,6 @@ struct SettingsView: View {
                     systemImage: settings.selectedDeviceProfile == .xiaomiRC003 ? "switch.2" : "slider.horizontal.3"
                 )
                 sidebarTabButton(
-                    2,
-                    title: "设备",
-                    systemImage: "cable.connector"
-                )
-                sidebarTabButton(
                     5,
                     title: "语音链路",
                     systemImage: "waveform.path.ecg"
@@ -208,9 +328,12 @@ struct SettingsView: View {
 
             Spacer(minLength: 18)
             sidebarDeviceSummary
-                .padding(14)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 18)
         }
         .frame(width: 252)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .layoutPriority(1)
         .background(ControlRoomTheme.sidebar.opacity(0.96))
         .overlay(alignment: .trailing) {
             Rectangle()
@@ -275,6 +398,12 @@ struct SettingsView: View {
             }
             .font(.system(size: 11, weight: .medium, design: .monospaced))
             .foregroundColor(ControlRoomTheme.secondary)
+
+            if sidebarNeedsReconnect {
+                Button("重新连接") { model.reconnect() }
+                    .buttonStyle(ControlRoomActionButtonStyle(tone: .primary))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -330,7 +459,6 @@ struct SettingsView: View {
     private var workspaceTitle: String {
         switch selectedTab {
         case 1: return settings.selectedDeviceProfile == .xiaomiRC003 ? "把手指动作变成代码流" : "设备控制"
-        case 2: return "设备"
         case 3: return "权限与隐私"
         case 4: return "设置"
         case 5: return "语音链路"
@@ -341,7 +469,6 @@ struct SettingsView: View {
     private var workspaceEyebrow: String {
         switch selectedTab {
         case 1: return "REMOTE BUTTON MAP"
-        case 2: return "DEVICE"
         case 3: return "SYSTEM ACCESS"
         case 4: return "SETTINGS"
         case 5: return "VOICE PATH"
@@ -354,7 +481,6 @@ struct SettingsView: View {
         case 1: return settings.selectedDeviceProfile == .xiaomiRC003
             ? "为实体按键配置 Codex 动作、系统操作、应用或自定义快捷键。"
             : "展示真实可验证的硬件能力，不把设备按钮伪装成 macOS 按键。"
-        case 2: return "查看遥控器连接、HID 监听与语音键桥接状态。"
         case 3: return "检查系统授权，处理缺失权限，并查看隐私说明。"
         case 4: return "管理输入方式、启动行为、版本与软件更新。"
         case 5: return "从遥控器 PCM 到输出设备，逐段确认声音经过的真实路径。"
@@ -367,11 +493,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 if settings.selectedDeviceProfile == .xiaomiRC003 {
                     voiceSignalPanel
-                    HStack(alignment: .top, spacing: 18) {
-                        outputControlPanel
-                        quickControlPanel
-                    }
-                    connectionStatusStrip
+                    soundConsolePanel
                 } else {
                     djiConnectionSections
                 }
@@ -425,142 +547,50 @@ struct SettingsView: View {
         .controlRoomPanel(padding: 22, strong: true)
     }
 
-    private var outputControlPanel: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("语音输出")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-            Text("选择接收语音的虚拟设备，并调整实时输出增益。")
-                .font(.system(size: 12, design: .rounded))
-                .foregroundColor(ControlRoomTheme.secondary)
-
-            Picker("输出设备", selection: Binding(
-                get: { settings.selectedAudioDeviceUID },
-                set: { value in
-                    settings.selectedAudioDeviceUID = value
-                    model.applyAudioSettings()
+    private var soundConsolePanel: some View {
+        HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("当前路由")
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                HStack(spacing: 9) {
+                    Image(systemName: "mic.fill")
+                        .foregroundColor(ControlRoomTheme.mint)
+                    Text("遥控器 PCM")
+                    Image(systemName: "arrow.right")
+                        .foregroundColor(ControlRoomTheme.secondary)
+                    Text(voiceLinkOutputName)
+                        .lineLimit(1)
+                    Text("+\(Int(settings.gainDB)) dB")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .foregroundColor(ControlRoomTheme.cyan)
                 }
-            )) {
-                Text("不输出语音").tag("")
-                ForEach(model.audioDevices) { device in
-                    Text(device.name).tag(device.uid)
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                HStack(spacing: 7) {
+                    ControlRoomStatusDot(color: audioOutputMetricTint)
+                    Text(audioOutputDetail)
+                        .font(.system(size: 10, design: .rounded))
+                        .foregroundColor(ControlRoomTheme.secondary)
+                        .lineLimit(1)
                 }
             }
 
-            HStack(spacing: 12) {
-                Image(systemName: "dial.medium")
-                    .foregroundColor(ControlRoomTheme.cyan)
-                Slider(value: Binding(
-                    get: { settings.gainDB },
-                    set: { settings.gainDB = $0 }
-                ), in: 0...24, step: 1)
-                Text("\(Int(settings.gainDB)) dB")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .frame(width: 48, alignment: .trailing)
-            }
+            Spacer(minLength: 12)
 
-            HStack {
-                Text(model.audioStatus)
-                    .font(.system(size: 11, design: .rounded))
-                    .foregroundColor(ControlRoomTheme.secondary)
-                    .lineLimit(1)
-                Spacer()
-                Button("测试音") { model.sendTestTone() }
-                    .disabled(!model.canSendTestTone)
+            Button("语音链路") {
+                withAnimation(.easeOut(duration: 0.18)) { selectedTab = 5 }
             }
+            .buttonStyle(ControlRoomActionButtonStyle())
+            Button("配置按键") {
+                withAnimation(.easeOut(duration: 0.18)) { selectedTab = 1 }
+            }
+            .buttonStyle(ControlRoomActionButtonStyle())
+            Button(model.bridgeEnabled ? "停用桥接" : "启用桥接") {
+                model.toggleBridgeEnabled(source: "settings")
+            }
+            .buttonStyle(ControlRoomActionButtonStyle(tone: .primary))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .controlRoomPanel(padding: 20)
-    }
-
-    private var quickControlPanel: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("一触即发")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-
-            Button {
-                model.toggleBridgeEnabled(source: "settings")
-            } label: {
-                HStack {
-                    Image(systemName: model.bridgeEnabled ? "bolt.fill" : "pause.fill")
-                    Text(model.bridgeEnabled ? "停用桥接" : "启用桥接")
-                    Spacer()
-                    Text(model.bridgeEnabled ? "LIVE" : "OFF")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .tracking(0.8)
-                }
-                .padding(.horizontal, 14)
-                .frame(height: 48)
-                .foregroundColor(model.bridgeEnabled ? ControlRoomTheme.mint : ControlRoomTheme.amber)
-                .background((model.bridgeEnabled ? ControlRoomTheme.mint : ControlRoomTheme.amber).opacity(0.11))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke((model.bridgeEnabled ? ControlRoomTheme.mint : ControlRoomTheme.amber).opacity(0.26), lineWidth: 1)
-                }
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                withAnimation(.easeOut(duration: 0.18)) { selectedTab = 1 }
-            } label: {
-                HStack {
-                    Image(systemName: "switch.2")
-                    Text("配置按键")
-                    Spacer()
-                    Image(systemName: "arrow.right")
-                }
-                .padding(.horizontal, 13)
-                .frame(height: 40)
-                .background(Color.white.opacity(0.055))
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-            .buttonStyle(.plain)
-
-            HStack(spacing: 8) {
-                Image(systemName: rc003Connected ? "checkmark.circle" : "arrow.triangle.2.circlepath")
-                    .foregroundColor(rc003Connected ? ControlRoomTheme.mint : ControlRoomTheme.amber)
-                Text(model.connectionStatus)
-                    .font(.system(size: 10, design: .rounded))
-                    .foregroundColor(ControlRoomTheme.secondary)
-                    .lineLimit(2)
-            }
-        }
-        .frame(width: 270, alignment: .leading)
-        .controlRoomPanel(padding: 20)
-    }
-
-    private var connectionStatusStrip: some View {
-        LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4),
-            spacing: 10
-        ) {
-            statusMetric(
-                title: "蓝牙",
-                value: compactConnectionStatus,
-                systemImage: "dot.radiowaves.left.and.right",
-                tint: bluetoothMetricTint
-            )
-            statusMetric(
-                title: "HID 监听",
-                value: hidMetricValue,
-                systemImage: "keyboard",
-                tint: hidMetricTint
-            )
-            statusMetric(
-                title: "语音键",
-                value: voiceMappingMetricValue,
-                systemImage: voiceMappingSystemImage,
-                tint: voiceMappingMetricTint
-            )
-            audioStatusMetric(
-                title: "音频输出",
-                value: audioOutputMetricValue,
-                systemImage: audioOutputSystemImage,
-                tint: audioOutputMetricTint,
-                level: model.audioPathSnapshot.queued.meterValue
-            )
-        }
-        .controlRoomPanel(padding: 12)
     }
 
     private func signalMetric(_ title: String, value: String, tint: Color) -> some View {
@@ -585,8 +615,11 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 voicePathOverview
-                voiceLinkOutputControls
-                voiceLinkCompatibility
+                HStack(alignment: .top, spacing: 18) {
+                    voiceLinkOutputControls
+                    voiceLinkCompatibility
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 4)
@@ -596,12 +629,20 @@ struct SettingsView: View {
 
     private var voicePathOverview: some View {
         VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("可观测链路")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                Text("两条链路通过魔杖 PCM 相接；每一段只显示应用能够确认的状态。")
-                    .font(.system(size: 12, design: .rounded))
-                    .foregroundColor(ControlRoomTheme.secondary)
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("可观测链路")
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                    Text("两条链路通过魔杖 PCM 相接；每一段只显示应用能够确认的状态。")
+                        .font(.system(size: 12, design: .rounded))
+                        .foregroundColor(ControlRoomTheme.secondary)
+                }
+                Spacer()
+                statusPill(
+                    model.bridgeEnabled ? "桥接已启用" : "桥接已停用",
+                    tint: model.bridgeEnabled ? ControlRoomTheme.mint : ControlRoomTheme.secondary,
+                    help: model.bridgeRuntimeStatus
+                )
             }
 
             ZStack {
@@ -635,7 +676,7 @@ struct SettingsView: View {
                         systemImage: "waveform",
                         tint: ControlRoomTheme.mint
                     )
-                    .frame(width: 104)
+                    .frame(width: 112)
 
                     voicePathSegment(
                         label: "LINK 02 · OUTPUT",
@@ -652,9 +693,10 @@ struct SettingsView: View {
                         tint: queuedVoicePathTint,
                         receiptStatus: model.audioPathSnapshot.playbackState.displayText,
                         receiptTint: playbackVoicePathTint,
-                        receiptHelp: "只代表本应用播放器完成到输出节点，不代表第三方输入法已经读取或提交。"
+                        receiptHelp: "只代表本应用播放器完成到输出节点，不代表第三方输入法已经读取或提交。",
+                        labelWidth: 178
                     )
-                    .frame(width: 178)
+                    .frame(width: 112)
                 }
             }
 
@@ -709,7 +751,8 @@ struct SettingsView: View {
         tint: Color,
         receiptStatus: String? = nil,
         receiptTint: Color = .clear,
-        receiptHelp: String? = nil
+        receiptHelp: String? = nil,
+        labelWidth: CGFloat = 112
     ) -> some View {
         ZStack {
             Circle()
@@ -752,6 +795,7 @@ struct SettingsView: View {
                     }
                 }
             }
+            .frame(width: labelWidth)
         }
     }
 
@@ -767,46 +811,39 @@ struct SettingsView: View {
                     .foregroundColor(audioOutputMetricTint)
             }
 
-            HStack(spacing: 12) {
-                Picker("语音输出", selection: Binding(
-                    get: { settings.selectedAudioDeviceUID },
-                    set: { value in
-                        settings.selectedAudioDeviceUID = value
-                        model.applyAudioSettings()
-                    }
-                )) {
-                    Text("不输出语音").tag("")
-                    ForEach(model.audioDevices) { device in
-                        Text(device.name).tag(device.uid)
-                    }
+            Picker("语音输出", selection: Binding(
+                get: { settings.selectedAudioDeviceUID },
+                set: { value in
+                    settings.selectedAudioDeviceUID = value
+                    model.applyAudioSettings()
                 }
-                .frame(minWidth: 320, idealWidth: 420, maxWidth: 480)
+            )) {
+                Text("不输出语音").tag("")
+                ForEach(model.audioDevices) { device in
+                    Text(device.name).tag(device.uid)
+                }
+            }
+            .frame(maxWidth: .infinity)
 
+            HStack(spacing: 10) {
+                Text(model.testToneStatus)
+                    .font(.system(size: 10, design: .rounded))
+                    .foregroundColor(ControlRoomTheme.secondary)
+                    .lineLimit(1)
                 Spacer(minLength: 12)
-
                 Button("刷新设备") { model.refreshAudioDevices() }
+                    .buttonStyle(ControlRoomActionButtonStyle())
                 Button("发送测试音") { model.sendTestTone() }
-                    .buttonStyle(AccentActionButtonStyle())
+                    .buttonStyle(ControlRoomActionButtonStyle(tone: .primary))
                     .disabled(!model.canSendTestTone)
             }
 
-            HStack(spacing: 12) {
-                Image(systemName: "dial.medium")
-                    .foregroundColor(ControlRoomTheme.cyan)
-                Slider(value: Binding(
-                    get: { settings.gainDB },
-                    set: { settings.gainDB = $0 }
-                ), in: 0...24, step: 1)
-                Text("+\(Int(settings.gainDB)) dB")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .frame(width: 58, alignment: .trailing)
-            }
-
-            Text(model.testToneStatus)
-                .font(.system(size: 10, design: .rounded))
-                .foregroundColor(ControlRoomTheme.secondary)
+            ControlRoomGainKnob(value: Binding(
+                get: { settings.gainDB },
+                set: { settings.gainDB = $0 }
+            ))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .controlRoomPanel(padding: 20)
     }
 
@@ -819,14 +856,16 @@ struct SettingsView: View {
                 Button("选择兼容设备") {
                     model.selectCodexWandBlackHoleDevice()
                 }
+                .buttonStyle(ControlRoomActionButtonStyle())
                 .disabled(!model.hasCodexWandBlackHoleDevice)
                 Button("安装说明") {
                     model.openCompatibilityDriverInstructions()
                 }
+                .buttonStyle(ControlRoomActionButtonStyle())
             }
 
             LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
+                columns: [GridItem(.flexible())],
                 spacing: 10
             ) {
                 statusMetric(
@@ -850,7 +889,7 @@ struct SettingsView: View {
                 )
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .controlRoomPanel(padding: 20)
     }
 
@@ -888,68 +927,6 @@ struct SettingsView: View {
             ?? "所选输出设备"
     }
 
-    @ViewBuilder
-    private var rc003ConnectionSections: some View {
-        settingsCard(
-            "连接概览",
-            systemImage: "antenna.radiowaves.left.and.right",
-            headerAccessory: AnyView(connectionOverviewActions)
-        ) {
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
-                spacing: 10
-            ) {
-                statusMetric(
-                    title: "蓝牙",
-                    value: compactConnectionStatus,
-                    systemImage: "dot.radiowaves.left.and.right",
-                    tint: bluetoothMetricTint
-                )
-                statusMetric(
-                    title: "HID 监听",
-                    value: hidMetricValue,
-                    systemImage: "keyboard",
-                    tint: hidMetricTint
-                )
-                statusMetric(
-                    title: "语音键",
-                    value: voiceMappingMetricValue,
-                    systemImage: voiceMappingSystemImage,
-                    tint: voiceMappingMetricTint
-                )
-            }
-        }
-
-        settingsCard(
-            "语音键与桥接",
-            systemImage: model.bridgeEnabled ? "switch.2" : "pause.circle",
-            headerAccessory: AnyView(bridgeHeaderActions)
-        ) {
-            HStack(spacing: 8) {
-                Toggle("双击语音键切换启用/停用", isOn: Binding(
-                    get: { settings.doubleClickToggleEnabled },
-                    set: { model.setDoubleClickToggleEnabled($0) }
-                ))
-                Spacer(minLength: 8)
-                Button {
-                    bridgeHelpPresented.toggle()
-                } label: {
-                    Image(systemName: "info.circle")
-                        .font(.system(size: 15, weight: .medium))
-                }
-                .buttonStyle(.plain)
-                .help("查看双击规则与降级说明")
-                .accessibilityLabel(Text("查看双击规则与降级说明"))
-                .popover(isPresented: $bridgeHelpPresented, arrowEdge: .bottom) {
-                    bridgeHelpPopover
-                }
-            }
-            statusRow("HID 监听", value: hidRuntimeDetail)
-            statusRow("语音键映射", value: voiceMappingDetail)
-        }
-
-    }
-
     private var localFnCard: some View {
         settingsCard(
             "Mac 键盘 Fn",
@@ -974,10 +951,16 @@ struct SettingsView: View {
                     }
                 }
                 statusRow("兼容状态", value: model.localMicStatus)
-                statusRow("麦克风权限", value: model.microphonePermission.statusText)
                 if model.microphonePermission != .authorized {
-                    Button("请求麦克风权限") {
-                        model.requestMicrophonePermission()
+                    HStack(spacing: 10) {
+                        Label("麦克风权限未开启", systemImage: "exclamationmark.triangle.fill")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundColor(ControlRoomTheme.amber)
+                        Spacer()
+                        Button("前往权限") {
+                            withAnimation(.easeOut(duration: 0.18)) { selectedTab = 3 }
+                        }
+                        .buttonStyle(ControlRoomActionButtonStyle())
                     }
                 }
             }
@@ -1005,6 +988,7 @@ struct SettingsView: View {
                 Button("打开系统登录项设置") {
                     launchAtLogin.openLoginItemsSettings()
                 }
+                .buttonStyle(ControlRoomActionButtonStyle())
             }
             Text("关闭只影响下次登录，不会退出当前应用。")
                 .font(.footnote)
@@ -1028,6 +1012,7 @@ struct SettingsView: View {
             Button("检查更新…") {
                 updateController.checkForUpdates()
             }
+            .buttonStyle(ControlRoomActionButtonStyle())
             .disabled(!updateController.canCheckForUpdates)
             Text("每天最多检查一次。发现新版本后由你确认安装，不会静默更新，也不发送系统画像或使用数据。")
                 .font(.footnote)
@@ -1050,7 +1035,9 @@ struct SettingsView: View {
             }
             HStack {
                 Button("刷新设备") { model.reconnect() }
+                    .buttonStyle(ControlRoomActionButtonStyle())
                 Button("打开系统声音输入设置") { model.openSoundInputSettings() }
+                    .buttonStyle(ControlRoomActionButtonStyle())
             }
             Text("DJI Mic 2 在此模式下作为 macOS 系统麦克风使用。请在系统声音设置或目标输入法中选择它；本应用不修改默认输入，也不经过 BlackHole。")
                 .font(.footnote)
@@ -1070,18 +1057,52 @@ struct SettingsView: View {
     private var rc003MappingTab: some View {
         VStack(alignment: .leading, spacing: 12) {
             GroupBox {
-                VStack(alignment: .leading, spacing: 8) {
-                    Toggle("启用 \(settings.xiaomiRemoteVariant.shortName) 自定义按键映射", isOn: Binding(
-                    get: { settings.customMappingEnabled },
-                    set: { enabled in
-                        settings.customMappingEnabled = enabled
-                        model.applyHIDSettings()
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        Toggle("启用 \(settings.xiaomiRemoteVariant.shortName) 自定义按键映射", isOn: Binding(
+                            get: { settings.customMappingEnabled },
+                            set: { enabled in
+                                settings.customMappingEnabled = enabled
+                                model.applyHIDSettings()
+                            }
+                        ))
+                        Spacer(minLength: 8)
+                        statusPill("HID · \(hidMetricValue)", tint: hidMetricTint, help: model.hidStatus)
+                        statusPill(
+                            "语音键 · \(voiceMappingMetricValue)",
+                            tint: voiceMappingMetricTint,
+                            help: voiceMappingMetricValue
+                        )
                     }
-                ))
-                    statusRow("按键状态", value: model.hidStatus)
-                    Text("优先独占 RC003；系统不允许独占时自动使用兼容监听，并只在遥控器原始报告附近拦截对应的系统按键，避免影响其他键盘。")
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+
+                    HStack(spacing: 10) {
+                        Text("优先独占 RC003；不可独占时自动兼容监听，避免影响其他键盘。")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                        Toggle("双击语音键切换桥接", isOn: Binding(
+                            get: { settings.doubleClickToggleEnabled },
+                            set: { model.setDoubleClickToggleEnabled($0) }
+                        ))
+                        Spacer(minLength: 8)
+                        statusPill(
+                            model.bridgeEnabled ? "桥接已启用" : "桥接已停用",
+                            tint: model.bridgeEnabled ? .green : .secondary,
+                            help: model.bridgeRuntimeStatus
+                        )
+                        Button {
+                            bridgeHelpPresented.toggle()
+                        } label: {
+                            Image(systemName: "info.circle")
+                                .font(.system(size: 15, weight: .medium))
+                        }
+                        .buttonStyle(.plain)
+                        .help("查看双击规则与降级说明")
+                        .accessibilityLabel(Text("查看双击规则与降级说明"))
+                        .popover(isPresented: $bridgeHelpPresented, arrowEdge: .bottom) {
+                            bridgeHelpPopover
+                        }
+                    }
                 }
             }
 
@@ -1123,8 +1144,11 @@ struct SettingsView: View {
                                 systemImage: showSelectedActionDiagnostics ? "eye.slash" : "play.circle"
                             )
                         }
+                        .buttonStyle(ControlRoomActionButtonStyle())
                         Button("导入") { importConfiguration() }
+                            .buttonStyle(ControlRoomActionButtonStyle())
                         Button("导出") { exportConfiguration() }
+                            .buttonStyle(ControlRoomActionButtonStyle())
                         Button("恢复默认") {
                             if model.resetButtonBindings() {
                                 selectedRemoteButton = .ok
@@ -1132,6 +1156,7 @@ struct SettingsView: View {
                                 model.refreshCodexDiagnostic(for: .ok)
                             }
                         }
+                        .buttonStyle(ControlRoomActionButtonStyle())
                     }
 
                     if showSelectedActionDiagnostics {
@@ -1219,9 +1244,11 @@ struct SettingsView: View {
                     Spacer()
                     if selectedCodexCommand != nil {
                         Button("快捷键设置") { model.openCodexKeyboardShortcutSettings() }
+                            .buttonStyle(ControlRoomActionButtonStyle())
                         Button("重启并验证") {
                             model.restartCodexAndVerify(for: selectedRemoteButton)
                         }
+                        .buttonStyle(ControlRoomActionButtonStyle())
                     }
                 }
 
@@ -1526,24 +1553,6 @@ struct SettingsView: View {
         }
     }
 
-    private var deviceTab: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if settings.selectedDeviceProfile == .xiaomiRC003 {
-                    rc003ConnectionSections
-                } else {
-                    djiConnectionSections
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            .padding(.vertical, 8)
-        }
-        .onAppear {
-            model.refreshAudioDevices()
-        }
-    }
-
     private var permissionsTab: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -1613,6 +1622,7 @@ struct SettingsView: View {
                             .foregroundColor(.secondary)
                         Spacer()
                         Button("在 Finder 中显示日志") { model.openLogFolder() }
+                            .buttonStyle(ControlRoomActionButtonStyle())
                     }
                 }
             }
@@ -1656,14 +1666,6 @@ struct SettingsView: View {
         }
     }
 
-    private var bluetoothMetricTint: Color {
-        switch model.bluetoothState {
-        case .ready: return .green
-        case .failed, .bluetoothUnavailable: return .red
-        case .stopped, .scanning, .connecting, .discovering, .reconnecting: return .orange
-        }
-    }
-
     private var hidMetricValue: String {
         switch model.hidRuntimeState {
         case .native: return "系统原生"
@@ -1679,14 +1681,6 @@ struct SettingsView: View {
         case .native, .listening: return .green
         case .permissionRequired, .unavailable: return .orange
         case .unsupported: return .secondary
-        }
-    }
-
-    private var hidRuntimeDetail: String {
-        switch model.hidRuntimeState {
-        case .native: return "按键由 macOS 原生处理"
-        case .listening, .permissionRequired, .unavailable: return model.hidStatus
-        case .unsupported: return "当前设备不使用 RC003 HID 监听"
         }
     }
 
@@ -1711,34 +1705,6 @@ struct SettingsView: View {
         }
     }
 
-    private var voiceMappingSystemImage: String {
-        switch model.voiceMappingState {
-        case .custom: return "command"
-        default: return "globe"
-        }
-    }
-
-    private var voiceMappingDetail: String {
-        switch model.voiceMappingState {
-        case .waitingForModel: return "等待识别遥控器型号"
-        case .waitingForDevice: return "等待遥控器 HID 服务出现后恢复 F5 → Fn"
-        case .hardwareFn: return "F5 → Fn 已写入并读回验证"
-        case let .custom(name): return "语音键使用自定义快捷键：\(name)"
-        case .disabled: return "桥接已停用；遥控器按键保持系统原行为"
-        case .failed: return "Fn 映射写入或读回验证失败"
-        case .unsupported: return "当前设备不使用 RC003 Fn 映射"
-        }
-    }
-
-    private var audioOutputMetricValue: String {
-        switch model.audioOutputState {
-        case .unconfigured: return "未选择"
-        case .idle: return "空闲"
-        case .running: return "输出中"
-        case .failed: return "异常"
-        }
-    }
-
     private var audioOutputMetricTint: Color {
         switch model.audioOutputState {
         case .unconfigured: return .secondary
@@ -1746,10 +1712,6 @@ struct SettingsView: View {
         case .running: return .green
         case .failed: return .red
         }
-    }
-
-    private var audioOutputSystemImage: String {
-        model.audioOutputState == .running ? "waveform.circle.fill" : "waveform.circle"
     }
 
     private var audioOutputDetail: String {
@@ -1794,28 +1756,11 @@ struct SettingsView: View {
         }
     }
 
-    private var connectionOverviewActions: some View {
-        VStack(alignment: .trailing, spacing: 7) {
-            statusPill(
-                rc003Connected ? "已连接" : compactConnectionStatus,
-                tint: rc003Connected ? .green : .orange,
-                help: model.connectionStatus
-            )
-            Button("立即重新连接") { model.reconnect() }
-                .buttonStyle(AccentActionButtonStyle())
-        }
-    }
-
-    private var bridgeHeaderActions: some View {
-        VStack(alignment: .trailing, spacing: 7) {
-            statusPill(
-                model.bridgeEnabled ? "桥接已启用" : "桥接已停用",
-                tint: model.bridgeEnabled ? .green : .secondary,
-                help: model.bridgeRuntimeStatus
-            )
-            Button(model.bridgeEnabled ? "停用桥接" : "启用桥接") {
-                model.toggleBridgeEnabled(source: "settings")
-            }
+    private var sidebarNeedsReconnect: Bool {
+        guard settings.selectedDeviceProfile == .xiaomiRC003 else { return false }
+        switch model.bluetoothState {
+        case .stopped, .bluetoothUnavailable, .failed: return true
+        case .ready, .scanning, .connecting, .discovering, .reconnecting: return false
         }
     }
 
@@ -1937,47 +1882,6 @@ struct SettingsView: View {
         )
     }
 
-    private func audioStatusMetric(
-        title: String,
-        value: String,
-        systemImage: String,
-        tint: Color,
-        level: Double
-    ) -> some View {
-        HStack(spacing: 9) {
-            ZStack {
-                Circle()
-                    .fill(tint.opacity(0.14))
-                Image(systemName: systemImage)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(tint)
-            }
-            .frame(width: 30, height: 30)
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(title)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    Spacer(minLength: 0)
-                    Text(value)
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                }
-                ProgressView(value: level)
-                    .progressViewStyle(.linear)
-                    .accentColor(tint)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-        .padding(.horizontal, 11)
-        .padding(.vertical, 9)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.black.opacity(0.14))
-        )
-    }
-
     private func permissionStatusRow(
         title: String,
         detail: String,
@@ -2011,6 +1915,7 @@ struct SettingsView: View {
             }
             Spacer()
             Button(actionTitle, action: action)
+                .buttonStyle(ControlRoomActionButtonStyle())
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 10)
@@ -2041,21 +1946,6 @@ private extension View {
         } else {
             self
         }
-    }
-}
-
-private struct AccentActionButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .semibold, design: .rounded))
-            .foregroundColor(Color.black.opacity(0.78))
-            .padding(.horizontal, 13)
-            .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(ControlRoomTheme.mint.opacity(configuration.isPressed ? 0.72 : 1.0))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
 

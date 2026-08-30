@@ -73,6 +73,8 @@ enum XiaomiRemoteVariant: String, CaseIterable, Identifiable {
 }
 
 final class AppSettings: ObservableObject {
+    static let gainDBRange = 0.0...20.0
+
     private enum Keys {
         static let selectedDeviceProfile = "selectedDeviceProfile"
         static let xiaomiRemoteVariant = "xiaomiRemoteVariant"
@@ -178,9 +180,10 @@ final class AppSettings: ObservableObject {
         xiaomiRemoteVariant = XiaomiRemoteVariant(
             rawValue: defaults.string(forKey: Keys.xiaomiRemoteVariant) ?? ""
         ) ?? .rc003Pro
-        gainDB = defaults.object(forKey: Keys.gainDB) == nil
+        let savedGainDB = defaults.object(forKey: Keys.gainDB) == nil
             ? 10.0
             : defaults.double(forKey: Keys.gainDB)
+        gainDB = min(Self.gainDBRange.upperBound, max(Self.gainDBRange.lowerBound, savedGainDB))
         selectedAudioDeviceUID = defaults.string(forKey: Keys.selectedAudioDeviceUID) ?? ""
         if defaults.object(forKey: Keys.customMappingEnabled) != nil {
             customMappingEnabled = defaults.bool(forKey: Keys.customMappingEnabled)

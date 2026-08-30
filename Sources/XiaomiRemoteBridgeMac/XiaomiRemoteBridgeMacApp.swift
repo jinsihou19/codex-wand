@@ -19,6 +19,8 @@ enum XiaomiRemoteBridgeMacApp {
 
 @MainActor
 private final class XiaomiRemoteBridgeAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
+    private static let settingsWindowMinimumSize = NSSize(width: 1_030, height: 720)
+
     private let model = BridgeAppModel()
     private let updateController = AppUpdateController()
     private var statusItem: NSStatusItem?
@@ -280,10 +282,25 @@ private final class XiaomiRemoteBridgeAppDelegate: NSObject, NSApplicationDelega
         window.contentViewController = hostingController
         window.delegate = self
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 1_030, height: 680)
         window.setFrameAutosaveName("CodexWandSettings")
+        window.minSize = Self.settingsWindowMinimumSize
+        var frame = window.frame
+        frame.size = Self.constrainedSettingsWindowSize(frame.size)
+        window.setFrame(frame, display: false)
         window.center()
         return NSWindowController(window: window)
+    }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        guard sender === settingsWindowController?.window else { return frameSize }
+        return Self.constrainedSettingsWindowSize(frameSize)
+    }
+
+    private static func constrainedSettingsWindowSize(_ size: NSSize) -> NSSize {
+        NSSize(
+            width: max(size.width, settingsWindowMinimumSize.width),
+            height: max(size.height, settingsWindowMinimumSize.height)
+        )
     }
 
     func windowWillClose(_ notification: Notification) {
