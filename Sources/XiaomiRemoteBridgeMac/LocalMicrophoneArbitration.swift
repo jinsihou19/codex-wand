@@ -384,6 +384,36 @@ enum RemoteBridgeToggleGesture {
     static let singleTapMaxMs: UInt64 = 250
 }
 
+/// Presentation-only state for the two native Fn behaviours exposed by macOS:
+/// a short tap latches voice mode until the next short tap, while a hold remains
+/// active only for that press. It never consumes the key or controls audio.
+struct VoicePresentationGesture {
+    private var downAtMs: UInt64?
+    private(set) var isLatched = false
+
+    mutating func handle(_ edge: RemoteEventEdge, nowMs: UInt64) -> Bool {
+        switch edge {
+        case .down:
+            downAtMs = nowMs
+        case .up:
+            guard let downAtMs else { return isLatched }
+            self.downAtMs = nil
+            let duration = nowMs >= downAtMs ? nowMs - downAtMs : 0
+            if duration <= RemoteBridgeToggleGesture.singleTapMaxMs {
+                isLatched.toggle()
+            } else {
+                isLatched = false
+            }
+        }
+        return isLatched
+    }
+
+    mutating func reset() {
+        downAtMs = nil
+        isLatched = false
+    }
+}
+
 /// Pure state machine that recognises exactly one bridge-toggle gesture: two
 /// complete short taps (`down -> up`, each within `singleTapMaxMs`) whose two
 /// key-downs fall within `doubleClickWindowMs`. It only *observes* the existing

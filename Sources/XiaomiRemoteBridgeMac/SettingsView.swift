@@ -514,7 +514,7 @@ struct SettingsView: View {
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .tracking(1.25)
                         .foregroundColor(ControlRoomTheme.secondary)
-                    Text(model.isStreaming ? "正在接收遥控器语音" : "等待语音输入")
+                    Text(voiceInputStatus)
                         .font(.system(size: 18, weight: .semibold, design: .rounded))
                 }
                 Spacer()
@@ -552,22 +552,10 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("当前路由")
                     .font(.system(size: 18, weight: .bold, design: .rounded))
-                HStack(spacing: 9) {
-                    Image(systemName: "mic.fill")
-                        .foregroundColor(ControlRoomTheme.mint)
-                    Text("遥控器 PCM")
-                    Image(systemName: "arrow.right")
-                        .foregroundColor(ControlRoomTheme.secondary)
-                    Text(voiceLinkOutputName)
-                        .lineLimit(1)
-                    Text("+\(Int(settings.gainDB)) dB")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundColor(ControlRoomTheme.cyan)
-                }
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                currentVoiceRoute
                 HStack(spacing: 7) {
-                    ControlRoomStatusDot(color: audioOutputMetricTint)
-                    Text(audioOutputDetail)
+                    ControlRoomStatusDot(color: currentVoiceRouteTint)
+                    Text(currentVoiceRouteDetail)
                         .font(.system(size: 10, design: .rounded))
                         .foregroundColor(ControlRoomTheme.secondary)
                         .lineLimit(1)
@@ -591,6 +579,36 @@ struct SettingsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .controlRoomPanel(padding: 20)
+    }
+
+    @ViewBuilder
+    private var currentVoiceRoute: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "mic.fill")
+                .foregroundColor(ControlRoomTheme.mint)
+            if model.isVoicePresentationActive, !model.isStreaming {
+                Text(model.defaultAudioInputName)
+                    .lineLimit(1)
+                routeArrow
+                Text("macOS 语音输入")
+                routeArrow
+                Text("第三方应用")
+            } else {
+                Text("遥控器 PCM")
+                routeArrow
+                Text(voiceLinkOutputName)
+                    .lineLimit(1)
+                Text("+\(Int(settings.gainDB)) dB")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundColor(ControlRoomTheme.cyan)
+            }
+        }
+        .font(.system(size: 12, weight: .semibold, design: .rounded))
+    }
+
+    private var routeArrow: some View {
+        Image(systemName: "arrow.right")
+            .foregroundColor(ControlRoomTheme.secondary)
     }
 
     private func signalMetric(_ title: String, value: String, tint: Color) -> some View {
@@ -631,77 +649,143 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("可观测链路")
+                    Text(systemVoicePresentationVisible ? "系统语音路由" : "可观测链路")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
-                    Text("两条链路通过魔杖 PCM 相接；每一段只显示应用能够确认的状态。")
+                    Text(systemVoicePresentationVisible
+                        ? "遥控器 PCM 已停止；当前显示系统默认麦克风的语音输入路由。"
+                        : "两条链路通过魔杖 PCM 相接；每一段只显示应用能够确认的状态。")
                         .font(.system(size: 12, design: .rounded))
                         .foregroundColor(ControlRoomTheme.secondary)
                 }
                 Spacer()
                 statusPill(
-                    model.bridgeEnabled ? "桥接已启用" : "桥接已停用",
-                    tint: model.bridgeEnabled ? ControlRoomTheme.mint : ControlRoomTheme.secondary,
-                    help: model.bridgeRuntimeStatus
+                    systemVoicePresentationVisible
+                        ? "系统语音监听中"
+                        : (model.bridgeEnabled ? "桥接已启用" : "桥接已停用"),
+                    tint: systemVoicePresentationVisible || model.bridgeEnabled
+                        ? ControlRoomTheme.mint : ControlRoomTheme.secondary,
+                    help: systemVoicePresentationVisible
+                        ? "短按松开后由 macOS 继续处理默认麦克风输入。"
+                        : model.bridgeRuntimeStatus
                 )
             }
 
-            ZStack {
-                Capsule()
-                    .fill(ControlRoomTheme.line)
-                    .frame(height: 2)
-                    .padding(.horizontal, 48)
-
-                HStack(spacing: 10) {
-                    voicePathEndpoint(
-                        "遥控器音频",
-                        role: "SOURCE",
-                        systemImage: "mic.fill",
-                        tint: model.audioPathSnapshot.decoded.isRecent
-                            ? ControlRoomTheme.mint : ControlRoomTheme.secondary
-                    )
-                    .frame(width: 112)
-
-                    voicePathSegment(
-                        label: "LINK 01 · DECODE",
-                        level: model.audioPathSnapshot.decoded,
-                        status: decodedVoicePathStatus,
-                        tint: model.audioPathSnapshot.decoded.isRecent
-                            ? ControlRoomTheme.mint : ControlRoomTheme.secondary,
-                        helpText: "只证明遥控器音频已在本应用解码为 PCM；电平跳动不代表语音一定可懂。"
-                    )
-
-                    voicePathEndpoint(
-                        "魔杖 PCM",
-                        role: "SHARED",
-                        systemImage: "waveform",
-                        tint: ControlRoomTheme.mint
-                    )
-                    .frame(width: 112)
-
-                    voicePathSegment(
-                        label: "LINK 02 · OUTPUT",
-                        level: model.audioPathSnapshot.queued,
-                        status: queuedVoicePathStatus,
-                        tint: queuedVoicePathTint,
-                        helpText: "只证明本应用已向所选输出设备提交音频；不等于虚拟声卡输入端或输入法已经收到。"
-                    )
-
-                    voicePathEndpoint(
-                        voiceLinkOutputName,
-                        role: "OUTPUT",
-                        systemImage: "speaker.wave.2.fill",
-                        tint: queuedVoicePathTint,
-                        receiptStatus: model.audioPathSnapshot.playbackState.displayText,
-                        receiptTint: playbackVoicePathTint,
-                        receiptHelp: "只代表本应用播放器完成到输出节点，不代表第三方输入法已经读取或提交。",
-                        labelWidth: 178
-                    )
-                    .frame(width: 112)
-                }
+            if systemVoicePresentationVisible {
+                systemVoicePath
+            } else {
+                remoteVoicePath
             }
-
         }
         .controlRoomPanel(padding: 22, strong: true)
+    }
+
+    private var remoteVoicePath: some View {
+        ZStack {
+            Capsule()
+                .fill(ControlRoomTheme.line)
+                .frame(height: 2)
+                .padding(.horizontal, 48)
+
+            HStack(spacing: 10) {
+                voicePathEndpoint(
+                    "遥控器音频",
+                    role: "SOURCE",
+                    systemImage: "mic.fill",
+                    tint: model.audioPathSnapshot.decoded.isRecent
+                        ? ControlRoomTheme.mint : ControlRoomTheme.secondary
+                )
+                .frame(width: 112)
+
+                voicePathSegment(
+                    label: "LINK 01 · DECODE",
+                    level: model.audioPathSnapshot.decoded,
+                    status: decodedVoicePathStatus,
+                    tint: model.audioPathSnapshot.decoded.isRecent
+                        ? ControlRoomTheme.mint : ControlRoomTheme.secondary,
+                    helpText: "只证明遥控器音频已在本应用解码为 PCM；电平跳动不代表语音一定可懂。"
+                )
+
+                voicePathEndpoint(
+                    "魔杖 PCM",
+                    role: "SHARED",
+                    systemImage: "waveform",
+                    tint: ControlRoomTheme.mint
+                )
+                .frame(width: 112)
+
+                voicePathSegment(
+                    label: "LINK 02 · OUTPUT",
+                    level: model.audioPathSnapshot.queued,
+                    status: queuedVoicePathStatus,
+                    tint: queuedVoicePathTint,
+                    helpText: "只证明本应用已向所选输出设备提交音频；不等于虚拟声卡输入端或输入法已经收到。"
+                )
+
+                voicePathEndpoint(
+                    voiceLinkOutputName,
+                    role: "OUTPUT",
+                    systemImage: "speaker.wave.2.fill",
+                    tint: queuedVoicePathTint,
+                    receiptStatus: model.audioPathSnapshot.playbackState.displayText,
+                    receiptTint: playbackVoicePathTint,
+                    receiptHelp: "只代表本应用播放器完成到输出节点，不代表第三方输入法已经读取或提交。",
+                    labelWidth: 178
+                )
+                .frame(width: 112)
+            }
+        }
+    }
+
+    private var systemVoicePath: some View {
+        ZStack {
+            Capsule()
+                .fill(ControlRoomTheme.line)
+                .frame(height: 2)
+                .padding(.horizontal, 48)
+
+            HStack(spacing: 10) {
+                voicePathEndpoint(
+                    model.defaultAudioInputName,
+                    role: "SOURCE",
+                    systemImage: "mic.fill",
+                    tint: model.audioPathSnapshot.decoded.isRecent
+                        ? ControlRoomTheme.mint : ControlRoomTheme.secondary
+                )
+                .frame(width: 112)
+
+                voicePathSegment(
+                    label: "SYSTEM INPUT",
+                    level: model.audioPathSnapshot.decoded,
+                    status: model.audioPathSnapshot.decoded.isRecent ? "正在监听" : "等待声音",
+                    tint: model.audioPathSnapshot.decoded.isRecent
+                        ? ControlRoomTheme.mint : ControlRoomTheme.secondary,
+                    helpText: "电平来自本应用对系统默认麦克风的只读监测；不会改变或转发实际语音。"
+                )
+
+                voicePathEndpoint(
+                    "macOS 语音输入",
+                    role: "SYSTEM",
+                    systemImage: "waveform.badge.mic",
+                    tint: ControlRoomTheme.mint
+                )
+                .frame(width: 112)
+
+                voicePathStateSegment(
+                    label: "SYSTEM ROUTE",
+                    status: "由 macOS 转交",
+                    detail: "接收状态不可观测",
+                    helpText: "macOS 负责将语音输入交给当前目标应用；本应用无法确认第三方应用是否已读取或提交。"
+                )
+
+                voicePathEndpoint(
+                    "第三方应用",
+                    role: "TARGET",
+                    systemImage: "app.fill",
+                    tint: ControlRoomTheme.secondary
+                )
+                .frame(width: 112)
+            }
+        }
     }
 
     private func voicePathSegment(
@@ -738,6 +822,41 @@ struct SettingsView: View {
                     Text("SIGNAL LEVEL")
                     Spacer()
                     Text(level.levelText)
+                }
+                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                .foregroundColor(ControlRoomTheme.secondary)
+            }
+    }
+
+    private func voicePathStateSegment(
+        label: String,
+        status: String,
+        detail: String,
+        helpText: String
+    ) -> some View {
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: 112)
+            .overlay(alignment: .top) {
+                HStack(spacing: 7) {
+                    Text(label)
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .tracking(1)
+                    VoicePathHelpButton(
+                        text: helpText,
+                        accessibilityLabel: "查看\(label)说明"
+                    )
+                    Spacer()
+                    ControlRoomStatusDot(color: ControlRoomTheme.secondary)
+                    Text(status)
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                }
+                .foregroundColor(ControlRoomTheme.secondary)
+            }
+            .overlay(alignment: .bottom) {
+                HStack {
+                    Text(detail)
+                    Spacer()
                 }
                 .font(.system(size: 9, weight: .medium, design: .monospaced))
                 .foregroundColor(ControlRoomTheme.secondary)
@@ -898,6 +1017,12 @@ struct SettingsView: View {
         return model.audioPathSnapshot.decoded.bufferCount > 0 ? "最近已解码" : "等待语音"
     }
 
+    private var voiceInputStatus: String {
+        if model.isStreaming { return "正在接收遥控器语音" }
+        if model.isVoicePresentationActive { return "系统语音监听中" }
+        return "等待语音输入"
+    }
+
     private var queuedVoicePathStatus: String {
         if model.audioPathSnapshot.rejectedQueueCount > 0 {
             return "排队失败 \(model.audioPathSnapshot.rejectedQueueCount) 次"
@@ -925,6 +1050,20 @@ struct SettingsView: View {
         guard !settings.selectedAudioDeviceUID.isEmpty else { return "未选择输出设备" }
         return model.audioDevices.first(where: { $0.uid == settings.selectedAudioDeviceUID })?.name
             ?? "所选输出设备"
+    }
+
+    private var systemVoicePresentationVisible: Bool {
+        model.isVoicePresentationActive && !model.isStreaming
+    }
+
+    private var currentVoiceRouteTint: Color {
+        systemVoicePresentationVisible ? ControlRoomTheme.mint : audioOutputMetricTint
+    }
+
+    private var currentVoiceRouteDetail: String {
+        systemVoicePresentationVisible
+            ? "短按模式；由 macOS 直接管理语音输入"
+            : audioOutputDetail
     }
 
     private var localFnCard: some View {

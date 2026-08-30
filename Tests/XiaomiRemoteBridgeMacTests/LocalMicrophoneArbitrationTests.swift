@@ -626,6 +626,38 @@ struct RemoteBridgeToggleGestureDetectorTests {
     }
 }
 
+@Suite("Voice presentation gesture")
+struct VoicePresentationGestureTests {
+    @Test func shortTapLatchesUntilTheNextShortTap() {
+        var gesture = VoicePresentationGesture()
+        let firstDown = gesture.handle(.down, nowMs: 0)
+        let firstUp = gesture.handle(.up, nowMs: 100)
+        let secondDown = gesture.handle(.down, nowMs: 500)
+        let secondUp = gesture.handle(.up, nowMs: 600)
+        #expect(!firstDown)
+        #expect(firstUp)
+        #expect(secondDown)
+        #expect(!secondUp)
+    }
+
+    @Test func holdNeverRemainsLatchedAfterRelease() {
+        var gesture = VoicePresentationGesture()
+        _ = gesture.handle(.down, nowMs: 0)
+        let released = gesture.handle(.up, nowMs: 251)
+        #expect(!released)
+    }
+
+    @Test func resetDropsAQuickTapAndAnyInflightPress() {
+        var gesture = VoicePresentationGesture()
+        _ = gesture.handle(.down, nowMs: 0)
+        _ = gesture.handle(.up, nowMs: 100)
+        gesture.reset()
+        #expect(!gesture.isLatched)
+        let orphanedUp = gesture.handle(.up, nowMs: 150)
+        #expect(!orphanedUp)
+    }
+}
+
 @Suite("RC003 multi-source double-click coordinator")
 struct RemoteBridgeToggleCoordinatorTests {
     private func expectEdge(

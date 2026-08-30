@@ -42,6 +42,9 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     @Published private(set) var audioStatus = "未选择语音输出设备"
     @Published private(set) var audioOutputState: AudioOutputRuntimeState = .unconfigured
     @Published private(set) var isStreaming = false
+    /// UI-only mirror of macOS's tap-to-toggle voice mode. It never starts,
+    /// stops, routes, or queues the product audio path.
+    @Published private(set) var isVoicePresentationActive = false
     @Published private(set) var audioDevices: [AudioDeviceInfo] = []
     @Published private(set) var audioInputDevices: [AudioDeviceInfo] = []
     @Published private(set) var compatibilityAudioStatus = "正在检查豆包兼容音频设备"
@@ -95,6 +98,12 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     /// Local physical-Fn audio shares the output node but never affects these
     /// remote PCM / queue / playback indicators.
     private var remoteAudioDiagnosticsSession: AudioPathDiagnostics.Session?
+    /// Read-only meter used after a short Fn tap, when macOS owns the continuing
+    /// voice session and the RC003 stream has already closed. Samples feed only
+    /// UI diagnostics and are never sent to `audioOutput`.
+    private let voicePresentationCapture = LocalMicrophoneCapture()
+    private var voicePresentationDiagnosticsSession: AudioPathDiagnostics.Session?
+    private var voicePresentationCaptureToken: UInt64 = 0
     private let voiceFunctionMapper = RemoteVoiceFunctionMapper()
     private let localMicBridge = LocalMicrophoneBridge()
     private let remoteVoiceKeyMonitor = RemoteVoiceKeyMonitor()
@@ -112,6 +121,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     /// Recognises the RC003 voice-key double-click from independent HID and ATVV
     /// sources. Neither source delays or consumes the hold-to-talk path.
     private var toggleCoordinator = RemoteBridgeToggleCoordinator()
+    private var voicePresentationGesture = VoicePresentationGesture()
     /// True when the last disable could not restore the F5→Fn system mapping, so
     /// the bridge stays in a failed-disabled state with a visible warning.
     private var mappingRestoreFailed = false
@@ -284,6 +294,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         audioRecoveryWorkItem?.cancel()
         audioRecoveryWorkItem = nil
         localMicBridge.suspendForSystemSleep()
+        resetVoicePresentation()
         endRemoteAudioDiagnosticsSession()
         bluetoothBridge.stop()
         audioOutput.suspendForSystemSleep()
@@ -335,6 +346,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         // Drop any in-flight double-click so a late edge cannot complete an old
         // toggle across teardown.
         toggleCoordinator.reset()
+        resetVoicePresentation()
         if activeDeviceProfile == .xiaomiRC003 {
             stopObservingSystemWake()
             voiceMappingRetryWorkItem?.cancel()
@@ -389,6 +401,13 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
 
     var hasCodexWandBlackHoleDevice: Bool {
         CodexWandBlackHoleAudioDevice.find(in: audioDevices) != nil
+    }
+
+    var defaultAudioInputName: String {
+        guard let uid = CoreAudioDeviceCatalog.defaultInputDeviceUID() else {
+            return "系统默认麦克风"
+        }
+        return audioInputDevices.first(where: { $0.uid == uid })?.name ?? "系统默认麦克风"
     }
 
     func selectCodexWandBlackHoleDevice() {
@@ -455,6 +474,15 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     // MARK: Local Mac-keyboard Fn microphone compatibility
 
     private func configureLocalMicBridge() {
+        voicePresentationCapture.onSamples = { [weak self] samples, token in
+            DispatchQueue.main.async {
+                guard let self,
+                      token == self.voicePresentationCaptureToken,
+                      let session = self.voicePresentationDiagnosticsSession
+                else { return }
+                self.audioPathDiagnostics.recordDecoded(samples: samples, for: session)
+            }
+        }
         localMicBridge.sampleSink = { [weak self] samples in
             self?.audioOutput.enqueue(samples: samples)
         }
@@ -583,6 +611,20 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     /// startup keeps its original latency — no waiting for a possible second tap.
     private func handleRemoteVoiceKeyEdge(_ edge: RemoteEventEdge) {
         remoteVoiceKeyIsDown = edge == .down
+        if edge == .down, isVoicePresentationActive {
+            stopVoicePresentationMeter()
+        }
+        isVoicePresentationActive = voicePresentationGesture.handle(
+            edge,
+            nowMs: Self.monotonicMillis()
+        )
+        if edge == .up {
+            if isVoicePresentationActive {
+                startVoicePresentationMeterIfNeeded()
+            } else {
+                stopVoicePresentationMeter()
+            }
+        }
         localMicBridge.noteRemoteSource(edge)
         handleBridgeToggleEdge(edge, source: .hid)
     }
@@ -611,6 +653,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     /// status string — it never restarts or re-selects a reader, so it cannot recurse.
     private func handleReaderLifecycleInvalidation() {
         toggleCoordinator.reset()
+        resetVoicePresentation()
         updateBridgeRuntimeStatus()
     }
 
@@ -941,6 +984,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
 
     func bluetoothBridgeDidStartVoice(_ bridge: XiaomiBluetoothBridge) {
         guard settings.selectedDeviceProfile == .xiaomiRC003 else { return }
+        stopVoicePresentationMeter()
         // RC003 always wins: stop any local-mic capture before the remote PCM
         // starts flowing to the shared output.
         localMicBridge.noteRemoteVoice(active: true)
@@ -961,6 +1005,7 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
         isStreaming = false
         endRemoteAudioDiagnosticsSession()
         localMicBridge.noteRemoteVoice(active: false)
+        startVoicePresentationMeterIfNeeded()
     }
 
     func bluetoothBridge(
@@ -992,11 +1037,55 @@ final class BridgeAppModel: ObservableObject, XiaomiBluetoothBridgeDelegate {
     }
 
     private func resetRemoteAudioDiagnostics() {
+        stopVoicePresentationMeter()
         remoteAudioDiagnosticsSession = nil
         audioDiagnosticsRefreshController.reset(refreshNow: false)
         audioPathDiagnostics.reset()
         audioOutput.endSession()
         refreshAudioPathSnapshot()
+    }
+
+    private func startVoicePresentationMeterIfNeeded() {
+        guard isVoicePresentationActive,
+              !isStreaming,
+              !remoteVoiceKeyIsDown,
+              voicePresentationDiagnosticsSession == nil,
+              MicrophonePermission.status.isAuthorized
+        else { return }
+
+        voicePresentationCaptureToken &+= 1
+        let token = voicePresentationCaptureToken
+        let session = audioPathDiagnostics.beginSession()
+        voicePresentationDiagnosticsSession = session
+        guard voicePresentationCapture.start(
+            // Native tap-to-toggle voice mode follows macOS's current input.
+            // The app's local-Fn source may intentionally be the bridge output,
+            // which would make a presentation-only meter read digital silence.
+            inputDeviceID: nil,
+            gainDB: settings.gainDB,
+            session: token
+        ) else {
+            voicePresentationDiagnosticsSession = nil
+            audioPathDiagnostics.endSession(session)
+            refreshAudioPathSnapshot()
+            return
+        }
+        audioDiagnosticsRefreshController.beginActiveSession()
+    }
+
+    private func stopVoicePresentationMeter() {
+        voicePresentationCaptureToken &+= 1
+        voicePresentationCapture.stop()
+        guard let session = voicePresentationDiagnosticsSession else { return }
+        voicePresentationDiagnosticsSession = nil
+        audioPathDiagnostics.endSession(session)
+        audioDiagnosticsRefreshController.endActiveSession()
+    }
+
+    private func resetVoicePresentation() {
+        voicePresentationGesture.reset()
+        isVoicePresentationActive = false
+        stopVoicePresentationMeter()
     }
 
     private func refreshAudioPathSnapshot() {
